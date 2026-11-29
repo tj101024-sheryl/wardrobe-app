@@ -1,6 +1,6 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
-import { colors, radius, shadow, type } from "../theme";
+import {View, Text, StyleSheet } from "react-native";
+import { radius, shadow, type, themedStyles, useThemeRefresh } from "../theme";
 
 export default function Placeholder({
   title,
@@ -9,6 +9,7 @@ export default function Placeholder({
   title: string;
   desc: string;
 }) {
+  useThemeRefresh();
   return (
     <View style={styles.container}>
       <View style={styles.art}>
@@ -23,7 +24,7 @@ export default function Placeholder({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -60,4 +61,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   tagText: { color: colors.sub, fontWeight: "600", fontSize: 13 },
-});
+}));

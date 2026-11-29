@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Image, Text, View, StyleSheet } from "react-native";
 import { Item, Outfit, categoryIcon, fullUrl } from "../types";
-import { radius } from "../theme";
+import { radius , themedStyles} from "../theme";
 
 export function ItemThumb({
   item,
@@ -228,7 +228,7 @@ export function LookThumb({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   thumb: {
     backgroundColor: "#f0efec",
     alignItems: "center",
@@ -257,4 +257,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-});
+}));

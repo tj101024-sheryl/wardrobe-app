@@ -24,18 +24,21 @@ function resolveHost(): string {
     return "127.0.0.1";
   }
   // 換網路時不用再手改 IP：優先跟隨 Expo dev server 的區域網路位址。
-  // 若 Expo 給的是 localhost，手機其實連不到電腦，改用目前的區網 IP。
+  // 若 Expo 給的是 localhost（手機連不到），交由 EXPO_PUBLIC_API_URL 覆寫。
   const host = metroHost();
-  if (host && host !== "localhost" && host !== "127.0.0.1") {
-    return host;
-  }
-  return "140.118.219.6";
+  if (host && host !== "localhost" && host !== "127.0.0.1") return host;
+  return "127.0.0.1";
 }
 
+// start.ps1 會把目前 Wi-Fi 的 IP 寫進 EXPO_PUBLIC_API_URL，
+// 這樣即使電腦同時有多張網卡（Wi-Fi／校園網路／熱點），手機也會打到正確的後端。
+const ENV_API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "")
+  .trim()
+  .replace(/\/+$/, "");
 const AUTO_API_BASE = `http://${resolveHost()}:8000`;
 
 export function getApiBase(): string {
-  return AUTO_API_BASE;
+  return ENV_API_BASE || AUTO_API_BASE;
 }
 
 export type Item = {
@@ -54,6 +57,7 @@ export type Item = {
   efficacy: string;
   brand: string;
   size: string;
+  shade: string;
   price: string;
   wear_count: number;
   last_worn_on: string;
@@ -68,7 +72,17 @@ export type User = {
   id: number;
   email: string;
   username: string;
+  display_name: string;
   bio: string;
+  phone: string;
+  email_verified: boolean;
+  phone_verified: boolean;
+  avatar_url: string | null;
+  is_active: boolean;
+  default_outfit_visibility: string;
+  default_makeup_visibility: string;
+  allow_search: boolean;
+  allow_follow: boolean;
   notify_enabled: boolean;
   notify_time: string;
   created_at: string;
@@ -77,6 +91,8 @@ export type User = {
 export type UserBrief = {
   id: number;
   username: string;
+  display_name: string;
+  avatar_url: string | null;
 };
 
 export type FeedResult = {
@@ -111,13 +127,17 @@ export type OutfitComment = {
 export type UserProfile = {
   id: number;
   username: string;
+  display_name: string;
   bio: string;
+  avatar_url: string | null;
+  is_active: boolean;
   created_at: string;
   outfit_count: number;
   follower_count: number;
   following_count: number;
   is_following: boolean;
   is_me: boolean;
+  social_links: SocialLink[];
   outfits: Outfit[];
 };
 
@@ -220,6 +240,7 @@ export type Outfit = {
   liked_by_me: boolean;
   is_owner: boolean;
   makeup_hidden: boolean;
+  saved_by_me: boolean;
   like_count: number;
   comment_count: number;
 };
@@ -228,6 +249,35 @@ export type OutfitToday = {
   date: string;
   outfit: Outfit | null;
   pending: Outfit[];
+};
+
+export type OutfitTab = "outfit" | "makeup";
+
+export type ColorPaletteEntry = {
+  hex: string;
+  family?: string | null;
+};
+
+export type SocialLink = {
+  provider: "instagram" | "facebook" | "discord" | "apple";
+  handle: string;
+  url: string;
+  linked_at: string;
+};
+
+export type Preferences = {
+  last_outfit_tab: OutfitTab;
+  last_subcategory: Record<string, string>;
+  recent_subcategories: Record<string, string[]>;
+  color_palette: ColorPaletteEntry[];
+  theme_mode: "light" | "dark" | "system";
+  accent_color: "black" | "gold" | "pink" | "blue" | "green" | "purple";
+  notify_likes: boolean;
+  notify_comments: boolean;
+  notify_follows: boolean;
+  quiet_start: string;
+  quiet_end: string;
+  reduce_motion: boolean;
 };
 
 export type ColorExplore = {
@@ -434,6 +484,26 @@ export function outfitRecorded(outfit: Outfit): boolean {
     !!outfit.photo_url ||
     !!outfit.makeup_photo_url
   );
+}
+
+export function outfitSideRecorded(
+  outfit: Outfit | null | undefined,
+  side: OutfitTab
+): boolean {
+  if (!outfit) return false;
+  return side === "outfit"
+    ? outfit.items.length > 0 || !!outfit.photo_url
+    : outfit.products.length > 0 || !!outfit.makeup_photo_url;
+}
+
+export function outfitSideCountable(
+  outfit: Outfit | null | undefined,
+  side: OutfitTab
+): boolean {
+  if (!outfit) return false;
+  return side === "outfit"
+    ? outfit.items.length > 0
+    : outfit.products.length > 0;
 }
 
 export function outfitCountable(outfit: Outfit): boolean {

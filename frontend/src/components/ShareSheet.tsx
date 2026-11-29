@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -16,7 +15,7 @@ import * as Sharing from "expo-sharing";
 import { http } from "../api";
 import { fullUrl } from "../types";
 import { PHONE_MAX_WIDTH } from "./PhoneFrame";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 const FORMATS = [
   { key: "story", label: "IG 限動", hint: "1080 × 1920" },
@@ -33,6 +32,7 @@ export default function ShareSheet({
   visible: boolean;
   onClose: () => void;
 }) {
+  useThemeRefresh();
   const [busy, setBusy] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [preview, setPreview] = useState("");
@@ -175,7 +175,7 @@ export default function ShareSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: colors.overlay,
@@ -261,4 +261,4 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   closeText: { fontSize: 12, fontWeight: "700", color: colors.text },
-});
+}));

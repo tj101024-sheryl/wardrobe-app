@@ -10,8 +10,10 @@ from .routers import (
     cutout,
     explore,
     feed,
+    inspiration,
     items,
     outfits,
+    preferences,
     scrape,
     uploads,
     users,
@@ -43,11 +45,13 @@ app.include_router(auth.router, prefix="/api")
 app.include_router(items.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
 app.include_router(outfits.router, prefix="/api")
+app.include_router(preferences.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(uploads.router, prefix="/api")
 app.include_router(explore.router, prefix="/api")
 app.include_router(weather.router, prefix="/api")
 app.include_router(feed.router, prefix="/api")
+app.include_router(inspiration.router, prefix="/api")
 app.include_router(scrape.router, prefix="/api")
 app.include_router(cutout.router, prefix="/api")
 

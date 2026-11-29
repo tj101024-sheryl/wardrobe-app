@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -26,7 +25,7 @@ import {
   MakeupLook,
 } from "../types";
 import { PHONE_MAX_WIDTH } from "./PhoneFrame";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 export type FeedDomain =
   | "all"
@@ -314,6 +313,7 @@ export default function FeedFilterSheet({
   onClose: () => void;
   onApply: (filters: FeedFilterState) => void;
 }) {
+  useThemeRefresh();
   return (
     <Modal
       visible={visible}
@@ -336,7 +336,7 @@ export default function FeedFilterSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: colors.overlay,
@@ -431,4 +431,4 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   applyText: { color: "#fff", fontSize: 14, fontWeight: "700" },
-});
+}));

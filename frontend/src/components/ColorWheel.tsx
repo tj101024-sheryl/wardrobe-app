@@ -1,20 +1,20 @@
 import React, { useMemo, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TouchableOpacity,
   StyleSheet,
   PanResponder,
+  Platform,
 } from "react-native";
 import Svg, { Circle, Line } from "react-native-svg";
 import { hslToHex } from "../color";
-import { colors, radius } from "../theme";
+import { radius, themedStyles, useThemeRefresh } from "../theme";
 
 const SIZE = 228;
 const CENTER = SIZE / 2;
-const INNER = 82;
-const OUTER = 104;
-const THUMB_R = 93;
+const INNER = 70;
+const OUTER = 106;
+const THUMB_R = 88;
 
 const LIGHTNESS = [
   { value: 0.72, label: "淺" },
@@ -22,36 +22,53 @@ const LIGHTNESS = [
   { value: 0.38, label: "深" },
 ];
 
+function hueFromPoint(x: number, y: number): number | null {
+  const dx = x - CENTER;
+  const dy = y - CENTER;
+  const distance = Math.sqrt(dx * dx + dy * dy);
+  // 只在圓環附近生效，避免點到中心或外圍時角度亂跳。
+  if (distance < INNER - 20 || distance > OUTER + 20) return null;
+  const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  // 圓盤頂端是色相 0，所以要補 90 度，讓點到的顏色和顯示一致。
+  return (angle + 90 + 360) % 360;
+}
+
 export default function ColorWheel({
   onApply,
+  onInteractStart,
+  onInteractEnd,
 }: {
   onApply: (hex: string) => void;
+  onInteractStart?: () => void;
+  onInteractEnd?: () => void;
 }) {
+  useThemeRefresh();
   const [hue, setHue] = useState(28);
   const [lightness, setLightness] = useState(0.55);
   const selected = hslToHex(hue, 0.7, lightness);
 
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: (event) => {
-          updateHue(event.nativeEvent.locationX, event.nativeEvent.locationY);
-        },
-        onPanResponderMove: (event) => {
-          updateHue(event.nativeEvent.locationX, event.nativeEvent.locationY);
-        },
-      }),
-    []
-  );
-
-  function updateHue(x: number, y: number) {
-    const dx = x - CENTER;
-    const dy = y - CENTER;
-    const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-    setHue((angle + 360) % 360);
-  }
+  const responder = useMemo(() => {
+    const update = (event: any) => {
+      const { locationX, locationY } = event.nativeEvent;
+      const next = hueFromPoint(locationX, locationY);
+      if (next !== null) setHue(next);
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponderCapture: () => true,
+      onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
+      onPanResponderGrant: (event) => {
+        onInteractStart?.();
+        update(event);
+      },
+      onPanResponderMove: update,
+      onPanResponderRelease: () => onInteractEnd?.(),
+      onPanResponderTerminate: () => onInteractEnd?.(),
+    });
+  }, [onInteractStart, onInteractEnd]);
 
   const segments = Array.from({ length: 72 }, (_, i) => {
     const angle = ((i * 5 - 90) * Math.PI) / 180;
@@ -72,7 +89,7 @@ export default function ColorWheel({
   return (
     <View style={styles.container}>
       <Text style={styles.title}>自訂顏色</Text>
-      <Text style={styles.hint}>轉動圓盤選色，再用深淺調整</Text>
+      <Text style={styles.hint}>點圓環或沿著圓環拖曳，再用深淺調整</Text>
 
       <View style={styles.wheelWrap}>
         <Svg width={SIZE} height={SIZE}>
@@ -92,19 +109,26 @@ export default function ColorWheel({
               x2={s.x2}
               y2={s.y2}
               stroke={s.color}
-              strokeWidth={24}
+              strokeWidth={OUTER - INNER}
             />
           ))}
           <Circle
             cx={thumbX}
             cy={thumbY}
-            r={9}
+            r={10}
             fill={selected}
             stroke="#fff"
             strokeWidth={3}
           />
         </Svg>
-        <View style={styles.gestureLayer} {...responder.panHandlers} />
+        <View
+          style={[
+            styles.gestureLayer,
+            Platform.OS === "web" &&
+              ({ touchAction: "none", userSelect: "none" } as any),
+          ]}
+          {...responder.panHandlers}
+        />
       </View>
 
       <View style={styles.lightnessRow}>
@@ -146,7 +170,7 @@ export default function ColorWheel({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { alignItems: "center" },
   title: { fontSize: 16, fontWeight: "800", color: colors.text },
   hint: { fontSize: 11, color: colors.sub, marginTop: 4 },
@@ -198,4 +222,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   applyText: { color: "#fff", fontWeight: "700", fontSize: 13 },
-});
+}));

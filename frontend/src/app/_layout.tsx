@@ -4,25 +4,36 @@ import { StatusBar } from "expo-status-bar";
 import { AuthProvider } from "../auth";
 import { PhoneFrame } from "../components/PhoneFrame";
 import { useNotificationObserver } from "../useNotificationObserver";
-import { colors } from "../theme";
+import { ThemeProvider, useTheme } from "../theme";
 
 export default function RootLayout() {
   useNotificationObserver();
 
   return (
     <AuthProvider>
-      <PhoneFrame>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.bg },
-            headerShadowVisible: false,
-            headerTintColor: colors.text,
-            headerTitleStyle: { fontWeight: "800", fontSize: 17 },
-            headerTitleAlign: "center",
-            contentStyle: { backgroundColor: colors.bg },
-          }}
-        >
+      <ThemeProvider>
+        <RootLayoutInner />
+      </ThemeProvider>
+    </AuthProvider>
+  );
+}
+
+function RootLayoutInner() {
+  const { colors, effectiveMode } = useTheme();
+
+  return (
+    <PhoneFrame>
+      <StatusBar style={effectiveMode === "dark" ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.bg },
+          headerShadowVisible: false,
+          headerTintColor: colors.text,
+          headerTitleStyle: { fontWeight: "800", fontSize: 17 },
+          headerTitleAlign: "center",
+          contentStyle: { backgroundColor: colors.bg },
+        }}
+      >
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="login" options={{ headerShown: false }} />
           <Stack.Screen name="register" options={{ headerShown: false }} />
@@ -36,6 +47,18 @@ export default function RootLayout() {
           <Stack.Screen name="outfits/calendar" options={{ title: "穿搭日曆" }} />
           <Stack.Screen name="outfits/pending" options={{ title: "待確認穿搭" }} />
           <Stack.Screen name="outfits/weather" options={{ title: "天氣穿搭" }} />
+          <Stack.Screen
+            name="inspiration/[kind]"
+            options={{ title: "靈感庫" }}
+          />
+          <Stack.Screen
+            name="makeup/products"
+            options={{ title: "我的化妝品" }}
+          />
+          <Stack.Screen
+            name="makeup/brands"
+            options={{ title: "品牌偏好" }}
+          />
           <Stack.Screen name="explore/color" options={{ title: "顏色牆" }} />
           <Stack.Screen
             name="explore/swipe"
@@ -43,10 +66,19 @@ export default function RootLayout() {
           />
           <Stack.Screen
             name="settings/notifications"
-            options={{ title: "穿搭提醒" }}
+            options={{ title: "通知設定" }}
           />
+          <Stack.Screen name="settings/index" options={{ title: "設定" }} />
+          <Stack.Screen
+            name="settings/account"
+            options={{ title: "帳號與安全" }}
+          />
+          <Stack.Screen name="settings/social" options={{ title: "社群連結" }} />
+          <Stack.Screen name="settings/appearance" options={{ title: "外觀" }} />
+          <Stack.Screen name="settings/privacy" options={{ title: "隱私" }} />
+          <Stack.Screen name="settings/data" options={{ title: "資料與儲存" }} />
+          <Stack.Screen name="settings/about" options={{ title: "關於" }} />
         </Stack>
       </PhoneFrame>
-    </AuthProvider>
   );
 }

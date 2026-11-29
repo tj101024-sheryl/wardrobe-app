@@ -4,7 +4,6 @@ import json
 import re
 from urllib.parse import urljoin, urlparse
 
-import httpx
 from bs4 import BeautifulSoup
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -15,6 +14,7 @@ from ..config import UPLOAD_DIR
 from ..database import get_db
 from ..models import Item, User
 from ..schemas import SaveScrapedImageIn, ScrapeImage, ScrapeOut
+from ..services.safe_fetch import SafeFetchError, safe_fetch
 
 router = APIRouter(prefix="/scrape", tags=["scrape"])
 
@@ -420,7 +420,7 @@ def _normalize_image(
 
 
 @router.post("", response_model=ScrapeOut)
-async def scrape(data: dict, user: User = Depends(get_current_user)):
+def scrape(data: dict, user: User = Depends(get_current_user)):
     url = (data.get("url") or "").strip()
     if not url.startswith(("http://", "https://")):
         raise HTTPException(400, "請輸入完整網址（含 https://）")
@@ -429,31 +429,29 @@ async def scrape(data: dict, user: User = Depends(get_current_user)):
         raise HTTPException(400, "網址格式不正確")
 
     try:
-        async with httpx.AsyncClient(
+        result = safe_fetch(
+            url,
             headers=HEADERS,
             timeout=25,
-            follow_redirects=True,
-            verify=False,
-        ) as client:
-            resp = await client.get(url)
-            if resp.status_code in (403, 429):
-                # 有些站需要先取得首頁 cookie，再帶 Referer 進商品頁。
-                try:
-                    await client.get(f"{parsed.scheme}://{parsed.netloc}/")
-                    resp = await client.get(
-                        url,
-                        headers={
-                            **HEADERS,
-                            "Referer": f"{parsed.scheme}://{parsed.netloc}/",
-                            "Sec-Fetch-Site": "same-origin",
-                        },
-                    )
-                except Exception:
-                    pass
-    except Exception as e:
+            max_bytes=6_000_000,
+        )
+    except SafeFetchError as exc:
+        message = str(exc)
+        if "403" in message or "429" in message:
+            extra = (
+                " 蝦皮／淘寶常會擋自動抓取，請改用手機截圖上傳。"
+                if any(
+                    name in parsed.netloc.lower()
+                    for name in ("shopee", "taobao", "tmall", "aliexpress")
+                )
+                else " 請改用截圖上傳。"
+            )
+            raise HTTPException(
+                403, "網站擋下了自動抓取（反爬機制）。" + extra
+            )
         raise HTTPException(
             502,
-            f"連線失敗（{type(e).__name__}）。請確認網址，或改用截圖上傳。",
+            f"連線失敗（{message}）。請確認網址，或改用截圖上傳。",
         )
 
     host = parsed.netloc.lower()
@@ -462,26 +460,12 @@ async def scrape(data: dict, user: User = Depends(get_current_user)):
         for name in ("shopee", "taobao", "tmall", "aliexpress")
     )
 
-    if resp.status_code in (401, 403, 429, 503):
-        extra = (
-            " 蝦皮／淘寶常會擋自動抓取，請改用手機截圖上傳。"
-            if shopee_like
-            else " 請改用截圖上傳。"
-        )
-        raise HTTPException(403, "網站擋下了自動抓取（反爬機制）。" + extra)
-    if resp.status_code >= 500:
-        raise HTTPException(
-            502, "目標網站暫時無法連線，請稍後再試或改用截圖上傳。"
-        )
-    if resp.status_code == 404:
-        raise HTTPException(404, "找不到這個頁面，請確認網址是否正確。")
-
-    content_type = resp.headers.get("content-type", "")
+    content_type = result.content_type
     if "html" not in content_type and "text" not in content_type:
         raise HTTPException(400, "這個網址不是網頁，請貼商品頁網址")
 
-    final_url = str(resp.url)
-    page_title, images = _extract_images(resp.text, final_url)
+    final_url = result.url
+    page_title, images = _extract_images(result.text, final_url)
     if not images:
         extra = (
             " 蝦皮／淘寶常把圖片放在動態資料中，請改用手機截圖上傳。"
@@ -507,19 +491,20 @@ def save_scraped_image(
     from .items import item_to_out
 
     try:
-        with httpx.Client(
-            headers=HEADERS, timeout=30, follow_redirects=True, verify=False
-        ) as client:
-            resp = client.get(data.url)
-            resp.raise_for_status()
-    except Exception:
+        result = safe_fetch(
+            data.url,
+            headers=HEADERS,
+            timeout=30,
+            max_bytes=12_000_000,
+        )
+    except SafeFetchError:
         raise HTTPException(502, "下載圖片失敗，請換一張或改用截圖上傳")
 
-    content_type = resp.headers.get("content-type", "").lower()
+    content_type = result.content_type.lower()
     if "image" not in content_type and not IMAGE_EXT.search(data.url):
         raise HTTPException(400, "這不是圖片檔")
 
-    content, ext = _normalize_image(resp.content, content_type, data.url)
+    content, ext = _normalize_image(result.content, content_type, data.url)
 
     filename = f"{uuid.uuid4().hex}{ext}"
     (UPLOAD_DIR / filename).write_bytes(content)

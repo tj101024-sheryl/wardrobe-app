@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -25,7 +24,8 @@ import {
   usageLabel,
 } from "../types";
 import { CategoryPicker, EfficacyPicker } from "../components/CategoryPickers";
-import { colors, radius, shadow, type } from "../theme";
+import { BrandPicker, ColorPicker } from "../components/ItemOptionPickers";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 function ChipRow({
   options,
@@ -68,17 +68,21 @@ function Label({ children }: { children: string }) {
 }
 
 export default function ItemDetailScreen({ itemId }: { itemId: number }) {
+  useThemeRefresh();
   const id = itemId;
   const [item, setItem] = useState<Item | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [color, setColor] = useState("");
+  const [colorFamily, setColorFamily] = useState("");
+  const [colorHex, setColorHex] = useState("");
   const [season, setSeason] = useState("");
   const [occasion, setOccasion] = useState("");
   const [weather, setWeather] = useState("");
   const [style, setStyle] = useState("");
   const [expiry, setExpiry] = useState("");
   const [brand, setBrand] = useState("");
+  const [shade, setShade] = useState("");
   const [size, setSize] = useState("");
   const [price, setPrice] = useState("");
   const [efficacy, setEfficacy] = useState<string[]>([]);
@@ -98,12 +102,15 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
       setName(found.name);
       setCategory(found.category);
       setColor(found.color);
+      setColorFamily(found.color_family || "");
+      setColorHex(found.color_hex || "");
       setSeason(found.season);
       setOccasion(found.occasion);
       setWeather(found.weather);
       setStyle(found.style);
       setExpiry(found.expiry);
       setBrand(found.brand);
+      setShade(found.shade);
       setSize(found.size);
       setPrice(found.price);
       setEfficacy(parseEfficacy(found.efficacy));
@@ -129,6 +136,8 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
         name,
         category,
         color,
+        color_family: colorFamily,
+        color_hex: colorHex,
         season: hasClothingFields(item.item_type) ? season : "",
         occasion,
         weather: hasClothingFields(item.item_type) ? weather : "",
@@ -136,6 +145,7 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
         expiry: hasClothingFields(item.item_type) ? "" : expiry,
         efficacy: joinEfficacy(efficacy),
         brand,
+        shade: hasClothingFields(item.item_type) ? "" : shade,
         size,
         price,
       });
@@ -227,13 +237,14 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
           onChange={setEfficacy}
         />
 
-        <Label>顏色</Label>
-        <TextInput
-          style={styles.input}
+        <ColorPicker
           value={color}
-          onChangeText={setColor}
-          placeholder="白、黑…"
-          placeholderTextColor={colors.faint}
+          family={colorFamily}
+          onChange={(label, family, hex) => {
+            setColor(label);
+            setColorFamily(family);
+            setColorHex(hex);
+          }}
         />
 
         {!hasClothingFields(item.item_type) ? (
@@ -266,13 +277,24 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
         </View>
 
         <Label>品牌</Label>
-        <TextInput
-          style={styles.input}
+        <BrandPicker
           value={brand}
-          onChangeText={setBrand}
+          onChange={setBrand}
           placeholder="例如：Uniqlo"
-          placeholderTextColor={colors.faint}
         />
+
+        {!hasClothingFields(item.item_type) ? (
+          <>
+            <Label>色號</Label>
+            <TextInput
+              style={styles.input}
+              value={shade}
+              onChangeText={setShade}
+              placeholder="例如：02 玫瑰棕"
+              placeholderTextColor={colors.faint}
+            />
+          </>
+        ) : null}
 
         <Label>尺寸</Label>
         <TextInput
@@ -344,7 +366,7 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   imgCard: {
     backgroundColor: colors.card,
@@ -417,4 +439,4 @@ const styles = StyleSheet.create({
   saveText: { color: "#fff", fontWeight: "700", fontSize: 15 },
   delete: { alignItems: "center", marginTop: 14, padding: 12 },
   deleteText: { color: colors.danger, fontSize: 14, fontWeight: "600" },
-});
+}));

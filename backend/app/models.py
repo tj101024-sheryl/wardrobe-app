@@ -28,6 +28,23 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(100), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     bio: Mapped[str] = mapped_column(Text, default="")
+    display_name: Mapped[str] = mapped_column(String(100), default="")
+    phone: Mapped[str] = mapped_column(String(30), default="")
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    phone_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    avatar_path: Mapped[str | None] = mapped_column(
+        String(500), nullable=True
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    default_outfit_visibility: Mapped[str] = mapped_column(
+        String(20), default="public"
+    )
+    default_makeup_visibility: Mapped[str] = mapped_column(
+        String(20), default="public"
+    )
+    allow_search: Mapped[bool] = mapped_column(Boolean, default=True)
+    allow_follow: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_guest: Mapped[bool] = mapped_column(Boolean, default=False)
     categories_seeded: Mapped[int] = mapped_column(Integer, default=0)
     notify_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     notify_time: Mapped[str] = mapped_column(String(5), default="08:00")
@@ -35,6 +52,31 @@ class User(Base):
 
     items: Mapped[list["Item"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
     outfits: Mapped[list["Outfit"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
+
+
+class UserPreference(Base):
+    __tablename__ = "user_preferences"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"), unique=True, index=True
+    )
+    last_outfit_tab: Mapped[str] = mapped_column(String(20), default="outfit")
+    last_subcategory: Mapped[dict] = mapped_column(JSON, default=dict)
+    recent_subcategories: Mapped[dict] = mapped_column(JSON, default=dict)
+    color_palette: Mapped[list] = mapped_column(JSON, default=list)
+    theme_mode: Mapped[str] = mapped_column(String(20), default="system")
+    accent_color: Mapped[str] = mapped_column(String(20), default="black")
+    notify_likes: Mapped[bool] = mapped_column(Boolean, default=True)
+    notify_comments: Mapped[bool] = mapped_column(Boolean, default=True)
+    notify_follows: Mapped[bool] = mapped_column(Boolean, default=True)
+    quiet_start: Mapped[str] = mapped_column(String(5), default="22:00")
+    quiet_end: Mapped[str] = mapped_column(String(5), default="08:00")
+    reduce_motion: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow
+    )
 
 
 class Item(Base):
@@ -55,6 +97,7 @@ class Item(Base):
     expiry: Mapped[str] = mapped_column(String(20), default="")
     brand: Mapped[str] = mapped_column(String(100), default="")
     size: Mapped[str] = mapped_column(String(50), default="")
+    shade: Mapped[str] = mapped_column(String(50), default="")
     price: Mapped[str] = mapped_column(String(50), default="")
     efficacy: Mapped[str] = mapped_column(String(200), default="")
     wear_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -168,6 +211,62 @@ class OutfitProduct(Base):
     item: Mapped["Item"] = relationship()
 
 
+class InspirationItem(Base):
+    __tablename__ = "inspiration_items"
+    __table_args__ = (
+        UniqueConstraint("user_id", "source_url", name="uq_inspiration_url"),
+        UniqueConstraint(
+            "user_id", "feed_post_id", name="uq_inspiration_feed"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    source_type: Mapped[str] = mapped_column(String(20), default="upload")
+    source_url: Mapped[str | None] = mapped_column(
+        String(1000), nullable=True
+    )
+    feed_post_id: Mapped[int | None] = mapped_column(
+        ForeignKey("outfits.id"), nullable=True, index=True
+    )
+    creator_name: Mapped[str] = mapped_column(String(100), default="")
+    title: Mapped[str] = mapped_column(String(500), default="")
+    cover_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    cover_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    content_type: Mapped[str] = mapped_column(
+        String(20), default="image_text"
+    )
+    note: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="saved")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow
+    )
+
+    tags: Mapped[list["InspirationItemTag"]] = relationship(
+        back_populates="item", cascade="all, delete-orphan"
+    )
+
+
+class InspirationItemTag(Base):
+    __tablename__ = "inspiration_item_tags"
+    __table_args__ = (
+        UniqueConstraint("item_id", "kind", name="uq_inspiration_tag_kind"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    item_id: Mapped[int] = mapped_column(
+        ForeignKey("inspiration_items.id"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(20), default="outfit")
+    subcategory: Mapped[str | None] = mapped_column(
+        String(50), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    item: Mapped["InspirationItem"] = relationship(back_populates="tags")
+
+
 class WearLog(Base):
     __tablename__ = "wear_logs"
     __table_args__ = (
@@ -216,3 +315,33 @@ class Follow(Base):
 
     follower_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
     following_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
+
+class UserSocialAccount(Base):
+    __tablename__ = "user_social_accounts"
+    __table_args__ = (
+        UniqueConstraint("user_id", "provider", name="uq_user_social"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    provider: Mapped[str] = mapped_column(String(20))
+    handle: Mapped[str] = mapped_column(String(100), default="")
+    url: Mapped[str] = mapped_column(String(500), default="")
+    provider_user_id: Mapped[str | None] = mapped_column(
+        String(100), nullable=True
+    )
+    linked_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class VerificationCode(Base):
+    __tablename__ = "verification_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    channel: Mapped[str] = mapped_column(String(10), index=True)
+    target: Mapped[str] = mapped_column(String(255), default="")
+    code_hash: Mapped[str] = mapped_column(String(128))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

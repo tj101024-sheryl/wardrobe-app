@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
 import { useCategoryTree } from "../useCategories";
 import { efficaciesOf } from "../types";
-import { colors, radius, type } from "../theme";
+import { radius, type, themedStyles } from "../theme";
 
 export function CategoryPicker({
   itemType,
@@ -162,7 +162,7 @@ export function EfficacyPicker({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   label: {
     ...type.label,
     color: colors.sub,
@@ -206,4 +206,4 @@ const styles = StyleSheet.create({
   },
   subChipText: { fontSize: 12, color: colors.sub, fontWeight: "600" },
   subChipTextActive: { color: "#fff" },
-});
+}));

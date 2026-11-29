@@ -55,6 +55,10 @@ def _migrate():
             cur.execute(
                 "ALTER TABLE items ADD COLUMN size VARCHAR(50) DEFAULT ''"
             )
+        if "shade" not in cols:
+            cur.execute(
+                "ALTER TABLE items ADD COLUMN shade VARCHAR(50) DEFAULT ''"
+            )
         if "price" not in cols:
             cur.execute(
                 "ALTER TABLE items ADD COLUMN price VARCHAR(50) DEFAULT ''"
@@ -207,6 +211,101 @@ def _migrate():
         cur.execute(
             "UPDATE users SET notify_time='08:00' "
             "WHERE notify_time IS NULL OR notify_time=''"
+        )
+        new_user_columns = {
+            "display_name": "VARCHAR(100) DEFAULT ''",
+            "phone": "VARCHAR(30) DEFAULT ''",
+            "email_verified": "BOOLEAN DEFAULT 0",
+            "phone_verified": "BOOLEAN DEFAULT 0",
+            "avatar_path": "VARCHAR(500)",
+            "is_active": "BOOLEAN DEFAULT 1",
+            "default_outfit_visibility": "VARCHAR(20) DEFAULT 'public'",
+            "default_makeup_visibility": "VARCHAR(20) DEFAULT 'public'",
+            "allow_search": "BOOLEAN DEFAULT 1",
+            "allow_follow": "BOOLEAN DEFAULT 1",
+            "is_guest": "BOOLEAN DEFAULT 0",
+        }
+        for column, definition in new_user_columns.items():
+            if column not in ucols:
+                cur.execute(
+                    f"ALTER TABLE users ADD COLUMN {column} {definition}"
+                )
+        cur.execute(
+            "UPDATE users SET display_name=username "
+            "WHERE display_name IS NULL OR display_name=''"
+        )
+        cur.execute(
+            "UPDATE users SET is_active=1 WHERE is_active IS NULL"
+        )
+        cur.execute(
+            "UPDATE users SET default_outfit_visibility='public' "
+            "WHERE default_outfit_visibility IS NULL "
+            "OR default_outfit_visibility=''"
+        )
+        cur.execute(
+            "UPDATE users SET default_makeup_visibility='public' "
+            "WHERE default_makeup_visibility IS NULL "
+            "OR default_makeup_visibility=''"
+        )
+        cur.execute(
+            "UPDATE users SET allow_search=1 WHERE allow_search IS NULL"
+        )
+        cur.execute(
+            "UPDATE users SET allow_follow=1 WHERE allow_follow IS NULL"
+        )
+        cur.execute(
+            "UPDATE users SET is_guest=0 WHERE is_guest IS NULL"
+        )
+
+        pcols = {
+            row[1]
+            for row in cur.execute("PRAGMA table_info(user_preferences)")
+        }
+        new_pref_columns = {
+            "theme_mode": "VARCHAR(20) DEFAULT 'system'",
+            "accent_color": "VARCHAR(20) DEFAULT 'black'",
+            "notify_likes": "BOOLEAN DEFAULT 1",
+            "notify_comments": "BOOLEAN DEFAULT 1",
+            "notify_follows": "BOOLEAN DEFAULT 1",
+            "quiet_start": "VARCHAR(5) DEFAULT '22:00'",
+            "quiet_end": "VARCHAR(5) DEFAULT '08:00'",
+            "reduce_motion": "BOOLEAN DEFAULT 0",
+        }
+        for column, definition in new_pref_columns.items():
+            if column not in pcols:
+                cur.execute(
+                    f"ALTER TABLE user_preferences "
+                    f"ADD COLUMN {column} {definition}"
+                )
+        cur.execute(
+            "UPDATE user_preferences SET theme_mode='system' "
+            "WHERE theme_mode IS NULL OR theme_mode=''"
+        )
+        cur.execute(
+            "UPDATE user_preferences SET accent_color='black' "
+            "WHERE accent_color IS NULL OR accent_color=''"
+        )
+        cur.execute(
+            "UPDATE user_preferences SET quiet_start='22:00' "
+            "WHERE quiet_start IS NULL OR quiet_start=''"
+        )
+        cur.execute(
+            "UPDATE user_preferences SET quiet_end='08:00' "
+            "WHERE quiet_end IS NULL OR quiet_end=''"
+        )
+
+        pcols = {
+            row[1]
+            for row in cur.execute("PRAGMA table_info(user_preferences)")
+        }
+        if "color_palette" not in pcols:
+            cur.execute(
+                "ALTER TABLE user_preferences "
+                "ADD COLUMN color_palette JSON DEFAULT '[]'"
+            )
+        cur.execute(
+            "UPDATE user_preferences SET color_palette='[]' "
+            "WHERE color_palette IS NULL"
         )
 
         cur.execute(

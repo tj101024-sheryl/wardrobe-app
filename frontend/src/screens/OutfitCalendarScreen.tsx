@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -15,7 +14,7 @@ import {
   ymd,
 } from "../date";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 type CalendarDay = {
   date: string;
@@ -25,6 +24,7 @@ type CalendarDay = {
 };
 
 export default function OutfitCalendarScreen() {
+  useThemeRefresh();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -199,7 +199,7 @@ export default function OutfitCalendarScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: 18 },
   header: {
     flexDirection: "row",
@@ -266,4 +266,4 @@ const styles = StyleSheet.create({
     marginTop: 12,
     textAlign: "center",
   },
-});
+}));

@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -15,9 +14,10 @@ import { router } from "expo-router";
 import { http } from "../api";
 import { ITEM_TYPES, BRAND_SUGGESTIONS, ScrapeResult, joinEfficacy } from "../types";
 import { CategoryPicker, EfficacyPicker } from "../components/CategoryPickers";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 export default function ScrapeScreen() {
+  useThemeRefresh();
   const [url, setUrl] = useState("");
   const [directUrl, setDirectUrl] = useState("");
   const [result, setResult] = useState<ScrapeResult | null>(null);
@@ -416,7 +416,7 @@ export default function ScrapeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   title: { ...type.title, color: colors.text },
   sub: {
@@ -662,4 +662,4 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   uploadInsteadText: { fontSize: 11, fontWeight: "700", color: "#8a6d12" },
-});
+}));

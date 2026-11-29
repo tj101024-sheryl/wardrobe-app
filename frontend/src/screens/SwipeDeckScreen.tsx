@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -10,7 +9,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { http } from "../api";
+import { http, getWithRetry } from "../api";
 import { Item, Outfit, outfitRoleOf } from "../types";
 import { CATEGORY_GROUPS, colorGroupOf } from "../color";
 import { getLocalWeather, deckMatchesWeather, SimpleWeather } from "../weather";
@@ -18,7 +17,7 @@ import { ItemThumb } from "../components/ItemThumb";
 import SwipeCard, { DeckCardFace } from "../components/SwipeCard";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
 import { ymd } from "../date";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 type SwipeDir = "left" | "right";
 
@@ -52,6 +51,7 @@ function buildDeck(
 }
 
 export default function SwipeDeckScreen() {
+  useThemeRefresh();
   const { width, height } = useWindowDimensions();
   const frame = Math.min(width, PHONE_MAX_WIDTH);
   const contentW = frame - 36;
@@ -223,16 +223,63 @@ export default function SwipeDeckScreen() {
     setError("");
     try {
       const today = ymd(new Date());
-      const outfit = await http.post<Outfit>("/api/outfits", {
-        title: "滑卡挑的穿搭",
-        date: today,
-        items: collected.map((item) => ({
-          item_id: item.id,
-          role: outfitRoleOf(item),
-        })),
-        visibility: "public",
-        makeup_visibility: "public",
-      });
+      const picked = collected.map((item) => ({
+        item_id: item.id,
+        role: outfitRoleOf(item),
+      }));
+      const existing = await getWithRetry<Outfit | null>(
+        `/api/outfits/by-date/${today}`
+      );
+      let outfit: Outfit;
+      if (existing) {
+        // 一天一筆：把這次挑的單品併進當天既有紀錄，不另開一筆。
+        const rows = new Map<
+          number,
+          {
+            item_id: number;
+            role: string;
+            x: number;
+            y: number;
+            scale: number;
+            rotation: number;
+            z_index: number;
+          }
+        >();
+        existing.items.forEach((row) =>
+          rows.set(row.item_id, {
+            item_id: row.item_id,
+            role: row.role,
+            x: row.x,
+            y: row.y,
+            scale: row.scale,
+            rotation: row.rotation,
+            z_index: row.z_index,
+          })
+        );
+        picked.forEach((row) => {
+          if (!rows.has(row.item_id)) {
+            rows.set(row.item_id, {
+              ...row,
+              x: 0,
+              y: 0,
+              scale: 1,
+              rotation: 0,
+              z_index: 0,
+            });
+          }
+        });
+        outfit = await http.patch<Outfit>(`/api/outfits/${existing.id}`, {
+          items: Array.from(rows.values()),
+        });
+      } else {
+        outfit = await http.post<Outfit>("/api/outfits", {
+          title: "滑卡挑的穿搭",
+          date: today,
+          items: picked,
+          visibility: "public",
+          makeup_visibility: "public",
+        });
+      }
       setCollected([]);
       setHistory([]);
       router.replace(`/outfit/edit?id=${outfit.id}`);
@@ -404,7 +451,7 @@ export default function SwipeDeckScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: { paddingHorizontal: 18, paddingTop: 16 },
   title: { ...type.display, color: colors.text },
@@ -535,4 +582,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   finishText: { color: "#fff", fontWeight: "700", fontSize: 12 },
-});
+}));

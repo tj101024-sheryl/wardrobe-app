@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -29,9 +28,10 @@ import {
 } from "../types";
 import { useCategoryTree } from "../useCategories";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 export default function WardrobeScreen() {
+  useThemeRefresh();
   const [items, setItems] = useState<Item[]>([]);
   const [itemType, setItemType] = useState<string>("clothes");
   // 左側選中的第二層分類；null＝全部
@@ -109,7 +109,14 @@ export default function WardrobeScreen() {
     const cat = catMenu;
     setCatMenu(null);
     if (!cat) return;
-    Alert.alert("刪除分類", `確定要刪除「${cat.label}」嗎？`, [
+    const n = catCount(cat);
+    const unit = itemType === "clothes" ? "衣物" : "物品";
+    Alert.alert(
+      "刪除分類",
+      n > 0
+        ? `確定要刪除「${cat.label}」嗎？\n${n} 件${unit}會移到「其他」。`
+        : `確定要刪除「${cat.label}」嗎？`,
+      [
       { text: "取消", style: "cancel" },
       {
         text: "刪除",
@@ -193,6 +200,18 @@ export default function WardrobeScreen() {
       (a, b) => b.count - a.count || a.brand.localeCompare(b.brand)
     );
   }, [items]);
+
+  // 分類底下有幾件物品（第二層含所有子分類）
+  const catCount = useCallback(
+    (cat: ServerCategory) => {
+      if (cat.parent_id == null) {
+        const keys = keysOfBranch(cat.id);
+        return items.filter((i) => keys.includes(i.category)).length;
+      }
+      return items.filter((i) => i.category === cat.key).length;
+    },
+    [items, keysOfBranch]
+  );
 
   const mergeTargets = useMemo(() => {
     if (!mergeSource) return [];
@@ -559,19 +578,31 @@ export default function WardrobeScreen() {
         </View>
       </View>
 
-      {/* 分類動作選單 */}
+      {/* 分類管理（底部動作面板） */}
       <Modal
         visible={!!catMenu}
         transparent
         animationType="fade"
         onRequestClose={() => setCatMenu(null)}
       >
-        <Pressable style={styles.modalBackdrop} onPress={() => setCatMenu(null)}>
-          <Pressable style={styles.menuCard} onPress={() => {}}>
-            <Text style={styles.menuTitle}>{catMenu?.label}</Text>
+        <Pressable
+          style={styles.sheetBackdrop}
+          onPress={() => setCatMenu(null)}
+        >
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHead}>
+              <Text style={styles.sheetTitle} numberOfLines={1}>
+                {catMenu?.label}
+              </Text>
+              <Text style={styles.sheetCount}>
+                {catMenu ? catCount(catMenu) : 0} 件
+              </Text>
+            </View>
+
             {catMenu && catMenu.parent_id == null ? (
               <TouchableOpacity
-                style={styles.menuItem}
+                style={styles.sheetRow}
                 onPress={() => {
                   const cat = catMenu;
                   setCatMenu(null);
@@ -582,13 +613,15 @@ export default function WardrobeScreen() {
                       text: "",
                     });
                 }}
+                activeOpacity={0.7}
               >
-                <Text style={styles.menuIcon}>＋</Text>
-                <Text style={styles.menuText}>新增第三層分類</Text>
+                <Text style={styles.sheetIcon}>＋</Text>
+                <Text style={styles.sheetRowText}>新增子分類</Text>
               </TouchableOpacity>
             ) : null}
+
             <TouchableOpacity
-              style={styles.menuItem}
+              style={styles.sheetRow}
               onPress={() => {
                 const cat = catMenu;
                 setCatMenu(null);
@@ -599,31 +632,38 @@ export default function WardrobeScreen() {
                     text: cat.label,
                   });
               }}
+              activeOpacity={0.7}
             >
-              <Text style={styles.menuIcon}>✏️</Text>
-              <Text style={styles.menuText}>重新命名</Text>
+              <Text style={styles.sheetIcon}>✏️</Text>
+              <Text style={styles.sheetRowText}>重新命名</Text>
             </TouchableOpacity>
+
             <TouchableOpacity
-              style={styles.menuItem}
+              style={styles.sheetRow}
               onPress={() => {
                 setMergeSource(catMenu);
                 setCatMenu(null);
               }}
+              activeOpacity={0.7}
             >
-              <Text style={styles.menuIcon}>🔁</Text>
-              <Text style={styles.menuText}>併入同層分類</Text>
+              <Text style={styles.sheetIcon}>↪</Text>
+              <Text style={styles.sheetRowText}>併入其他分類</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.menuItem} onPress={deleteCat}>
-              <Text style={styles.menuIcon}>🗑️</Text>
-              <Text style={[styles.menuText, { color: colors.danger }]}>
-                刪除
-              </Text>
-            </TouchableOpacity>
+
+            <View style={styles.sheetDivider} />
+
             <TouchableOpacity
-              style={[styles.menuItem, styles.menuCancelRow]}
-              onPress={() => setCatMenu(null)}
+              style={styles.sheetRow}
+              onPress={deleteCat}
+              activeOpacity={0.7}
             >
-              <Text style={[styles.menuText, styles.menuCancel]}>取消</Text>
+              <Text style={styles.sheetIcon}>🗑️</Text>
+              <Text style={[styles.sheetRowText, styles.sheetDanger]}>
+                刪除分類
+              </Text>
+              <Text style={styles.sheetHint}>
+                {itemType === "clothes" ? "衣物" : "物品"}移到其他
+              </Text>
             </TouchableOpacity>
           </Pressable>
         </Pressable>
@@ -644,7 +684,7 @@ export default function WardrobeScreen() {
             <Text style={styles.menuTitle}>
               {inputModal?.mode === "add"
                 ? inputModal.parentId != null
-                  ? "新增第三層分類"
+                  ? "新增子分類"
                   : "新增小分類"
                 : "重新命名"}
             </Text>
@@ -864,7 +904,7 @@ export default function WardrobeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   header: {
     paddingTop: Platform.OS === "web" ? 24 : 12,
@@ -1082,6 +1122,68 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   menuCancel: { color: colors.sub, textAlign: "center", width: "100%" },
+  // 分類管理底部面板
+  sheetBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: "flex-end",
+    ...(Platform.OS === "web"
+      ? {
+          width: "100%" as const,
+          maxWidth: PHONE_MAX_WIDTH,
+          alignSelf: "center" as const,
+        }
+      : {}),
+  },
+  sheet: {
+    backgroundColor: colors.card,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === "ios" ? 28 : 14,
+    ...shadow.raised,
+  },
+  sheetHandle: {
+    alignSelf: "center",
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+    marginBottom: 8,
+  },
+  sheetHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 6,
+    paddingBottom: 8,
+  },
+  sheetTitle: { ...type.heading, color: colors.text },
+  sheetCount: { fontSize: 13, fontWeight: "600", color: colors.sub },
+  sheetRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  sheetIcon: {
+    width: 22,
+    fontSize: 17,
+    textAlign: "center",
+    color: colors.text,
+  },
+  sheetRowText: { fontSize: 16, color: colors.text, fontWeight: "500" },
+  sheetDanger: { color: colors.danger, fontWeight: "600" },
+  sheetHint: { marginLeft: "auto", fontSize: 12, color: colors.faint },
+  sheetDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
+    marginHorizontal: 20,
+    marginVertical: 2,
+  },
   dialogCard: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
@@ -1234,4 +1336,4 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   ctaGhostText: { color: colors.text, fontWeight: "700", fontSize: 13 },
-});
+}));

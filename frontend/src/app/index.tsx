@@ -2,9 +2,10 @@ import React from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Redirect } from "expo-router";
 import { useAuth } from "../auth";
-import { colors } from "../theme";
+import { colors, useThemeRefresh } from "../theme";
 
 export default function Index() {
+  useThemeRefresh();
   const { loading } = useAuth();
 
   if (loading) {

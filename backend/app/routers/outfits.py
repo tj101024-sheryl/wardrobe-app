@@ -11,6 +11,7 @@ from ..config import UPLOAD_DIR
 from ..database import get_db
 from ..models import (
     Comment,
+    InspirationItem,
     Item,
     Like,
     Outfit,
@@ -42,6 +43,7 @@ from ..services.recommend import auto_compose, recommendation_groups
 from ..services.share_image import generate_share_image, share_text
 from ..services.social import can_view_makeup, can_view_outfit
 from ..services.weather import fetch_weather, manual_weather
+from .auth import _avatar_url
 from .items import item_to_out
 
 router = APIRouter(prefix="/outfits", tags=["outfits"])
@@ -150,6 +152,10 @@ def _visible(db: Session, user: User, outfit_id: int) -> Outfit:
 def _to_out(outfit: Outfit, viewer: User | None = None) -> OutfitOut:
     out = OutfitOut.model_validate(outfit)
     out.owner = UserBrief.model_validate(outfit.owner)
+    out.owner.display_name = (
+        outfit.owner.display_name or outfit.owner.username
+    )
+    out.owner.avatar_url = _avatar_url(outfit.owner)
     out.weather = outfit.weather or {}
     out.audience = outfit.audience or "unisex"
     out.content_types = _content_types(outfit.content_types)
@@ -173,6 +179,17 @@ def _to_out(outfit: Outfit, viewer: User | None = None) -> OutfitOut:
         )
         out.is_owner = outfit.user_id == viewer.id
         session = object_session(outfit)
+        if session is not None:
+            out.saved_by_me = (
+                session.query(InspirationItem.id)
+                .filter(
+                    InspirationItem.user_id == viewer.id,
+                    InspirationItem.feed_post_id == outfit.id,
+                    InspirationItem.status != "detached",
+                )
+                .first()
+                is not None
+            )
         if session is not None and not can_view_makeup(
             session, outfit, viewer
         ):
@@ -459,6 +476,22 @@ async def weather_auto_compose(
     )
 
 
+@router.get("/by-date/{day}", response_model=OutfitOut | None)
+def outfit_by_date(
+    day: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    value = _day(day)
+    outfit = (
+        _base_query(db, user)
+        .filter(Outfit.date == value)
+        .order_by(Outfit.id.desc())
+        .first()
+    )
+    return _to_out(outfit, user) if outfit else None
+
+
 @router.get("/{outfit_id}", response_model=OutfitOut)
 def get_outfit(
     outfit_id: int,
@@ -639,6 +672,10 @@ def delete_outfit(
     db.query(WearLog).filter(WearLog.outfit_id == outfit.id).update(
         {"outfit_id": None}, synchronize_session=False
     )
+    db.query(InspirationItem).filter(
+        InspirationItem.feed_post_id == outfit.id,
+        InspirationItem.status != "detached",
+    ).update({"status": "source_deleted"}, synchronize_session=False)
     db.delete(outfit)
     db.commit()
     return {"ok": True}
@@ -652,14 +689,9 @@ def wear_outfit(
     db: Session = Depends(get_db),
 ):
     outfit = _owned(db, user, outfit_id)
-    item_ids = list(
-        dict.fromkeys(
-            [row.item_id for row in outfit.items]
-            + [row.item_id for row in outfit.products]
-        )
-    )
+    item_ids = list(dict.fromkeys(row.item_id for row in outfit.items))
     if not item_ids:
-        raise HTTPException(400, "這天還沒有可累計的衣物或使用品項")
+        raise HTTPException(400, "這天還沒有可累計的衣物")
     worn_on = _day(data.worn_on) if data.worn_on else (outfit.date or _today())
     if worn_on > _today():
         raise HTTPException(400, "還沒到這一天，不能先累計穿著次數")

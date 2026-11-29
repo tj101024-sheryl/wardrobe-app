@@ -1,6 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -13,7 +12,7 @@ import {
   Linking,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { Heart, MessageCircle, Send } from "lucide-react-native";
+import { Bookmark, Heart, MessageCircle, Send } from "lucide-react-native";
 import { http, getWithRetry, postWithRetry } from "../api";
 import {
   AUDIENCE_LABEL,
@@ -35,7 +34,7 @@ import CommentsModal from "../components/CommentsModal";
 import ShareSheet from "../components/ShareSheet";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
 import { syncOutfitReminders } from "../notifications";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 function confirmDelete(onConfirm: () => void) {
   if (Platform.OS === "web") {
@@ -51,6 +50,7 @@ function confirmDelete(onConfirm: () => void) {
 }
 
 export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
+  useThemeRefresh();
   const [outfit, setOutfit] = useState<Outfit | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -59,6 +59,8 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
   const [notice, setNotice] = useState("");
   const [commentOpen, setCommentOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [savedItemId, setSavedItemId] = useState<number | null>(null);
+  const [savingItem, setSavingItem] = useState(false);
   const { width } = useWindowDimensions();
   const frame = Math.min(width, PHONE_MAX_WIDTH);
   const heroSize = Math.min(frame - 36, 260);
@@ -70,6 +72,15 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
         setError("");
         const data = await getWithRetry<Outfit>(`/api/outfits/${outfitId}`);
         setOutfit(data);
+        try {
+          const rows = await http.get<
+            { outfit_id: number; item_id: number }[]
+          >("/api/inspiration/feed-map");
+          const found = rows.find((row) => row.outfit_id === data.id);
+          setSavedItemId(found?.item_id ?? null);
+        } catch {
+          setSavedItemId(null);
+        }
         return true;
       } catch (e: any) {
         if (!quiet) setError(e.message);
@@ -99,7 +110,7 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
         skipped_already_counted: number[];
       }>(`/api/outfits/${outfit.id}/wear`, { worn_on: outfit.date });
       const message =
-        `已累計 ${res.counted_items.length} 件／樣` +
+        `已累計 ${res.counted_items.length} 件穿著次數` +
         (res.skipped_already_counted.length
           ? `，${res.skipped_already_counted.length} 項今天已計過`
           : "");
@@ -189,6 +200,30 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
     }
   }
 
+  async function toggleSave() {
+    if (!outfit || savingItem) return;
+    setSavingItem(true);
+    setNotice("");
+    try {
+      if (savedItemId) {
+        await http.del(`/api/inspiration/${savedItemId}`);
+        setSavedItemId(null);
+        setNotice("已取消收藏");
+      } else {
+        const res = await http.post<{
+          item: { id: number };
+          created: boolean;
+        }>(`/api/inspiration/from-feed/${outfit.id}`);
+        setSavedItemId(res.item.id);
+        setNotice(res.created ? "已收藏到靈感庫" : "已經收藏過了");
+      }
+    } catch (e: any) {
+      setError(e.message || "收藏失敗");
+    } finally {
+      setSavingItem(false);
+    }
+  }
+
   const handleCommentCount = useCallback(
     (id: number, count: number) => {
       setOutfit((prev) =>
@@ -233,13 +268,24 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
           onPress={() => router.push(`/user/${outfit.owner.id}`)}
           activeOpacity={0.8}
         >
-          <View style={styles.ownerAvatar}>
-            <Text style={styles.ownerAvatarText}>
-              {outfit.owner.username.slice(0, 1).toUpperCase()}
-            </Text>
-          </View>
+          {outfit.owner.avatar_url ? (
+            <Image
+              source={{ uri: fullUrl(outfit.owner.avatar_url) }}
+              style={styles.ownerAvatar}
+            />
+          ) : (
+            <View style={styles.ownerAvatar}>
+              <Text style={styles.ownerAvatarText}>
+                {(outfit.owner.display_name || outfit.owner.username)
+                  .slice(0, 1)
+                  .toUpperCase()}
+              </Text>
+            </View>
+          )}
           <View style={{ flex: 1 }}>
-            <Text style={styles.ownerName}>{outfit.owner.username}</Text>
+            <Text style={styles.ownerName}>
+              {outfit.owner.display_name || outfit.owner.username}
+            </Text>
             <Text style={styles.ownerMeta}>
               {outfit.is_owner ? "你的穿搭" : `@${outfit.owner.username}`}
             </Text>
@@ -312,6 +358,26 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
             ]}
           >
             {outfit.like_count > 0 ? outfit.like_count : "讚"}
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.socialBtn}
+          onPress={() => void toggleSave()}
+          activeOpacity={0.75}
+        >
+          <Bookmark
+            size={18}
+            color={savedItemId ? colors.accent : colors.sub}
+            fill={savedItemId ? colors.accent : "transparent"}
+            strokeWidth={2}
+          />
+          <Text
+            style={[
+              styles.socialText,
+              savedItemId ? styles.savedTextActive : null,
+            ]}
+          >
+            {savedItemId ? "已收藏" : "收藏"}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -588,7 +654,7 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   ownerRow: {
     flexDirection: "row",
@@ -603,6 +669,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primarySoft,
     alignItems: "center",
     justifyContent: "center",
+    opacity: 1,
   },
   ownerAvatarText: { fontSize: 14, fontWeight: "800", color: colors.text },
   ownerName: { fontSize: 13, fontWeight: "700", color: colors.text },
@@ -621,10 +688,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    marginRight: 22,
+    marginRight: 16,
   },
   socialText: { fontSize: 11, color: colors.sub, fontWeight: "600" },
   socialTextActive: { color: colors.danger },
+  savedTextActive: { color: "#8a6d12" },
   visitorTag: {
     marginLeft: "auto",
     borderRadius: radius.full,
@@ -787,4 +855,4 @@ const styles = StyleSheet.create({
   ghostText: { color: colors.text, fontWeight: "700", fontSize: 13 },
   deleteBtn: { alignItems: "center", marginTop: 18, padding: 10 },
   deleteText: { color: colors.danger, fontSize: 13, fontWeight: "600" },
-});
+}));

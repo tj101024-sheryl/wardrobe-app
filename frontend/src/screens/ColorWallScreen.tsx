@@ -1,6 +1,5 @@
-import React, { useCallback, useMemo, useState } from "react";
-import {
-  View,
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {View,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -10,7 +9,7 @@ import {
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { http } from "../api";
-import { CATEGORY_LABEL, ColorExplore, Item } from "../types";
+import { CATEGORY_LABEL, ColorExplore, ColorPaletteEntry, Item, Preferences } from "../types";
 import {
   CATEGORY_GROUPS,
   COLOR_FAMILIES,
@@ -21,12 +20,17 @@ import { ItemThumb } from "../components/ItemThumb";
 import { OutfitPreview } from "../components/OutfitCanvas";
 import ColorWheel from "../components/ColorWheel";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 const EMPTY_ITEMS: Item[] = [];
 const EMPTY_OUTFITS: ColorExplore["outfits"] = [];
+const DEFAULT_PALETTE: ColorPaletteEntry[] = COLOR_FAMILIES.map((swatch) => ({
+  hex: swatch.hex,
+  family: swatch.key,
+}));
 
 export default function ColorWallScreen() {
+  useThemeRefresh();
   const { width } = useWindowDimensions();
   const frame = Math.min(width, PHONE_MAX_WIDTH);
   const contentW = frame - 36;
@@ -44,6 +48,12 @@ export default function ColorWallScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [wheelOpen, setWheelOpen] = useState(false);
+  const [palette, setPalette] = useState<ColorPaletteEntry[]>(DEFAULT_PALETTE);
+  const [editPalette, setEditPalette] = useState(false);
+  const [paletteTarget, setPaletteTarget] = useState<number | null>(null);
+  const [wheelDragging, setWheelDragging] = useState(false);
+  const wheelStart = useCallback(() => setWheelDragging(true), []);
+  const wheelEnd = useCallback(() => setWheelDragging(false), []);
 
   const load = useCallback(async () => {
     try {
@@ -69,6 +79,30 @@ export default function ColorWallScreen() {
     }, [load])
   );
 
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const prefs = await http.get<Preferences>("/api/preferences");
+        if (!alive) return;
+        const saved = Array.isArray(prefs.color_palette)
+          ? prefs.color_palette.filter(
+              (entry) =>
+                entry &&
+                typeof entry.hex === "string" &&
+                entry.hex.startsWith("#")
+            )
+          : [];
+        if (saved.length) setPalette(saved);
+      } catch {
+        // 讀不到偏好時使用預設色盤
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const items = data?.items ?? EMPTY_ITEMS;
   const outfits = data?.outfits ?? EMPTY_OUTFITS;
   const visibleItems = useMemo(
@@ -83,6 +117,79 @@ export default function ColorWallScreen() {
     setFamily(key);
     setCustomHex(null);
     setGroup("all");
+  }
+
+  function pickPaletteEntry(entry: ColorPaletteEntry) {
+    if (entry.family) {
+      pickFamily(entry.family);
+      return;
+    }
+    setCustomHex(entry.hex);
+    setFamily("");
+    setGroup("all");
+    setTab("items");
+  }
+
+  function savePalette(next: ColorPaletteEntry[]) {
+    setPalette(next);
+    void http
+      .patch("/api/preferences", { color_palette: next })
+      .catch(() => setError("色盤儲存失敗，請稍後再試"));
+  }
+
+  function openPaletteWheel(index: number) {
+    setPaletteTarget(index);
+    setWheelOpen(true);
+  }
+
+  function familyForHex(hex: string): string | null {
+    return (
+      COLOR_FAMILIES.find(
+        (swatch) => swatch.hex.toLowerCase() === hex.toLowerCase()
+      )?.key ?? null
+    );
+  }
+
+  function applyColor(hex: string) {
+    if (paletteTarget === null) return;
+    if (paletteTarget === -1) {
+      const entry = {
+        hex: hex.toUpperCase(),
+        family: familyForHex(hex),
+      };
+      savePalette([...palette, entry]);
+      pickPaletteEntry(entry);
+    } else {
+      const entry = {
+        hex: hex.toUpperCase(),
+        family: familyForHex(hex),
+      };
+      const next = palette.map((row, index) =>
+        index === paletteTarget ? entry : row
+      );
+      savePalette(next);
+      pickPaletteEntry(entry);
+    }
+    setWheelOpen(false);
+    setPaletteTarget(null);
+    setWheelDragging(false);
+  }
+
+  function removePalette(index: number) {
+    if (palette.length <= 1) return;
+    const next = palette.filter((_, rowIndex) => rowIndex !== index);
+    const removed = palette[index];
+    const active =
+      (customHex && customHex.toLowerCase() === removed.hex.toLowerCase()) ||
+      (!customHex && !!removed.family && removed.family === family);
+    savePalette(next);
+    if (active) pickPaletteEntry(next[0]);
+  }
+
+  function resetPalette() {
+    savePalette(DEFAULT_PALETTE);
+    setEditPalette(false);
+    pickPaletteEntry(DEFAULT_PALETTE[0]);
   }
 
   function renderItem(item: Item) {
@@ -109,67 +216,115 @@ export default function ColorWallScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ padding: 18, paddingBottom: 44 }}
+      scrollEnabled={!wheelDragging}
     >
       <Text style={styles.title}>顏色牆</Text>
       <Text style={styles.sub}>先選一個顏色，再看這個顏色有哪些衣服與穿搭</Text>
 
-      <View style={styles.swatchGrid}>
-        {COLOR_FAMILIES.map((swatch) => {
-          const active = !customHex && family === swatch.key;
-          return (
-            <TouchableOpacity
-              key={swatch.key}
-              style={[
-                styles.swatch,
-                {
-                  width: swatchW,
-                  height: swatchW,
-                  backgroundColor: swatch.hex,
-                },
-                active && styles.swatchActive,
-              ]}
-              onPress={() => pickFamily(swatch.key)}
-              activeOpacity={0.85}
-              accessibilityLabel={`${swatch.label}色`}
-            />
-          );
-        })}
+      <View style={styles.paletteHead}>
+        <Text style={styles.paletteHint}>
+          {editPalette
+            ? "點色塊替換顏色，按＋新增色塊"
+            : "點色塊看這個顏色有哪些衣服與穿搭"}
+        </Text>
+        <View style={styles.paletteActions}>
+          {editPalette ? (
+            <TouchableOpacity onPress={resetPalette} activeOpacity={0.7}>
+              <Text style={styles.resetLink}>重設預設</Text>
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity
+            onPress={() => {
+              setEditPalette((value) => !value);
+              setPaletteTarget(null);
+              setWheelOpen(false);
+              setWheelDragging(false);
+            }}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.editLink}>
+              {editPalette ? "完成" : "編輯顏色"}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      <TouchableOpacity
-        style={styles.customRow}
-        onPress={() => setWheelOpen(true)}
-        activeOpacity={0.85}
-      >
-        <View
-          style={[
-            styles.customDot,
-            { backgroundColor: customHex || "#d8d4cc" },
-          ]}
-        />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.customTitle}>
-            {customHex ? "自訂顏色" : "找不到想要的顏色？"}
-          </Text>
-          <Text style={styles.customSub}>
-            {customHex
-              ? `最近色系：${colorLabel(data?.color_family)}`
-              : "用色彩圓盤挑一個自訂色"}
-          </Text>
-        </View>
-        <Text style={styles.customLink}>
-          {wheelOpen ? "收起 ‹" : "開啟圓盤 ›"}
-        </Text>
-      </TouchableOpacity>
+      <View style={styles.swatchGrid}>
+        {palette.map((entry, index) => {
+          const active = customHex
+            ? customHex.toLowerCase() === entry.hex.toLowerCase()
+            : !!entry.family && entry.family === family;
+          const label = entry.family
+            ? `${colorLabel(entry.family)}色`
+            : `自訂色 ${entry.hex}`;
+          return (
+            <View
+              key={`${entry.hex}-${index}`}
+              style={[styles.swatchWrap, { width: swatchW }]}
+            >
+              <TouchableOpacity
+                style={[
+                  styles.swatch,
+                  {
+                    width: swatchW,
+                    height: swatchW,
+                    backgroundColor: entry.hex,
+                  },
+                  active && styles.swatchActive,
+                  editPalette && styles.swatchEditing,
+                ]}
+                onPress={() =>
+                  editPalette
+                    ? openPaletteWheel(index)
+                    : pickPaletteEntry(entry)
+                }
+                activeOpacity={0.85}
+                accessibilityLabel={
+                  editPalette ? `替換${label}` : `查看${label}`
+                }
+              >
+                {editPalette ? (
+                  <Text style={styles.swatchEditBadge}>✎</Text>
+                ) : active ? (
+                  <Text style={styles.swatchCheck}>✓</Text>
+                ) : null}
+              </TouchableOpacity>
+              {editPalette && palette.length > 1 ? (
+                <TouchableOpacity
+                  style={styles.swatchDelete}
+                  onPress={() => removePalette(index)}
+                  activeOpacity={0.8}
+                  accessibilityLabel={`移除${label}`}
+                >
+                  <Text style={styles.swatchDeleteText}>×</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          );
+        })}
+
+        {editPalette ? (
+          <TouchableOpacity
+            style={[styles.addSwatch, { width: swatchW, height: swatchW }]}
+            onPress={() => openPaletteWheel(-1)}
+            activeOpacity={0.8}
+            accessibilityLabel="新增色塊"
+          >
+            <Text style={styles.addSwatchPlus}>＋</Text>
+            <Text style={styles.addSwatchText}>新增</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       {wheelOpen ? (
         <View style={styles.wheelCard}>
+          <Text style={styles.wheelTitle}>
+            {paletteTarget === -1 ? "新增色塊" : "替換色塊"}
+          </Text>
           <ColorWheel
-            onApply={(hex) => {
-              setCustomHex(hex);
-              setWheelOpen(false);
-              setTab("items");
-            }}
+            onApply={applyColor}
+            onInteractStart={wheelStart}
+            onInteractEnd={wheelEnd}
           />
         </View>
       ) : null}
@@ -325,16 +480,28 @@ function relativeLabel(value: string): string {
   return `${Number(m)}/${Number(d)}`;
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   title: { ...type.display, color: colors.text },
   sub: { ...type.caption, color: colors.sub, marginTop: 5, lineHeight: 18 },
+  paletteHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    marginTop: 16,
+  },
+  paletteHint: { flex: 1, fontSize: 10.5, color: colors.faint },
+  paletteActions: { flexDirection: "row", alignItems: "center", gap: 12 },
+  resetLink: { fontSize: 11, fontWeight: "600", color: colors.sub },
+  editLink: { fontSize: 11, fontWeight: "700", color: colors.text },
   swatchGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
-    marginTop: 18,
+    marginTop: 10,
   },
+  swatchWrap: { position: "relative" },
   swatch: {
     borderRadius: radius.md,
     borderWidth: 1,
@@ -346,28 +513,46 @@ const styles = StyleSheet.create({
     borderWidth: 2.5,
     borderColor: colors.primary,
   },
-  customRow: {
-    marginTop: 12,
-    flexDirection: "row",
+  swatchEditing: {
+    borderStyle: "dashed",
+    borderWidth: 1.5,
+    borderColor: "rgba(0,0,0,0.35)",
+  },
+  swatchCheck: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  swatchEditBadge: {
+    color: "rgba(255,255,255,0.92)",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  swatchDelete: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.primary,
     alignItems: "center",
-    gap: 10,
-    backgroundColor: colors.card,
+    justifyContent: "center",
+  },
+  swatchDeleteText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "800",
+    lineHeight: 14,
+  },
+  addSwatch: {
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    ...shadow.soft,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: colors.faint,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#faf9f7",
+    gap: 1,
   },
-  customDot: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.08)",
-  },
-  customTitle: { fontSize: 12, fontWeight: "700", color: colors.text },
-  customSub: { fontSize: 10, color: colors.sub, marginTop: 2 },
-  customLink: { fontSize: 11, color: colors.sub, fontWeight: "600" },
+  addSwatchPlus: { fontSize: 18, color: colors.sub, lineHeight: 20 },
+  addSwatchText: { fontSize: 9, color: colors.sub, fontWeight: "700" },
   tabs: {
     flexDirection: "row",
     backgroundColor: colors.chip,
@@ -443,4 +628,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     ...shadow.soft,
   },
-});
+  wheelTitle: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.text,
+    marginBottom: 6,
+  },
+}));

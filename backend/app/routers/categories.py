@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
 from ..database import get_db, seed_user_categories
+from ..defaults import ITEM_TYPE_OTHER_KEY
 from ..models import Category, Item, User
 from ..schemas import (
     CategoryCreate,
@@ -143,8 +144,14 @@ def delete_category(
         .filter(Item.user_id == user.id, Item.category == cat.key)
         .count()
     )
-    if count:
+    other_key = ITEM_TYPE_OTHER_KEY.get(cat.item_type)
+    if count and (not other_key or other_key == cat.key):
         raise HTTPException(409, f"這個分類底下還有 {count} 件物品，請先併入其他分類")
+    if count and other_key:
+        # 刪除分類時，物品移到該大分類的「其他」，不會跟著消失
+        db.query(Item).filter(
+            Item.user_id == user.id, Item.category == cat.key
+        ).update({"category": other_key}, synchronize_session=False)
     db.delete(cat)
     db.commit()
     return {"ok": True}

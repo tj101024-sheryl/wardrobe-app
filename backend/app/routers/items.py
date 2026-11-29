@@ -80,6 +80,7 @@ async def create_item(
     style: str = Form(""),
     expiry: str = Form(""),
     brand: str = Form(""),
+    shade: str = Form(""),
     efficacy: str = Form(""),
     tags: str = Form(""),
     source_url: str = Form(""),
@@ -88,8 +89,8 @@ async def create_item(
 ):
     return await _save_upload(
         file, name, item_type, category, color, color_family, color_hex,
-        season, occasion, weather, style, expiry, brand, efficacy, tags,
-        source_url, user, db,
+        season, occasion, weather, style, expiry, brand, shade, efficacy,
+        tags, source_url, user, db,
     )
 
 
@@ -107,6 +108,7 @@ async def _save_upload(
     style: str,
     expiry: str,
     brand: str,
+    shade: str,
     efficacy: str,
     tags: str,
     source_url: str,
@@ -142,6 +144,7 @@ async def _save_upload(
         style=style,
         expiry=expiry,
         brand=brand,
+        shade=shade,
         efficacy=efficacy,
         tags=tag_list,
         image_path=filename,

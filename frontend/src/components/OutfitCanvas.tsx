@@ -16,7 +16,7 @@ import {
   outfitRoleOf,
 } from "../types";
 import { LookThumb } from "./ItemThumb";
-import { colors, radius } from "../theme";
+import { radius, themedStyles } from "../theme";
 
 const BASE_RATIO = 0.42;
 
@@ -248,7 +248,7 @@ export function OutfitPreview({
   return <LookThumb outfit={outfit} size={size} />;
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   canvas: {
     backgroundColor: "#f4f1ea",
     borderRadius: radius.md,
@@ -281,4 +281,4 @@ const styles = StyleSheet.create({
   },
   emptyIcon: { fontSize: 34 },
   emptyText: { fontSize: 11, color: colors.faint },
-});
+}));

@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -57,7 +56,7 @@ import {
 } from "../components/OutfitCanvas";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
 import { syncOutfitReminders } from "../notifications";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 const PRODUCT_FILTERS: { key: string; label: string }[] = [
   { key: "all", label: "全部" },
@@ -151,17 +150,26 @@ function CanvasToolButton({
 }
 
 export default function OutfitEditorScreen() {
+  useThemeRefresh();
   const params = useLocalSearchParams<{
     date?: string;
     id?: string;
     content?: string;
+    focus?: string;
   }>();
-  const editId = params.id ? Number(params.id) : null;
+  const initialId = params.id ? Number(params.id) : null;
   const initialDate = params.date || ymd(new Date());
+  const focus: "outfit" | "makeup" =
+    params.focus === "makeup" ? "makeup" : "outfit";
+  const showFocus = params.focus === "outfit" || params.focus === "makeup";
+  // 「記錄這天」進來時，先找當天既有紀錄，避免一天建立兩筆。
+  // 「另外發佈教學 / 影片」維持原本建立新貼文的行為。
+  const loadByDate = !initialId && !params.content;
   const { width } = useWindowDimensions();
   const frame = Math.min(width, PHONE_MAX_WIDTH);
 
   const [dateStr, setDateStr] = useState(initialDate);
+  const [recordId, setRecordId] = useState<number | null>(initialId);
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [occasion, setOccasion] = useState("");
@@ -205,46 +213,90 @@ export default function OutfitEditorScreen() {
   const [datePicker, setDatePicker] = useState(false);
   const [itemPicker, setItemPicker] = useState(false);
 
+  const applyOutfit = useCallback(
+    (outfit: Outfit) => {
+      setRecordId(outfit.id);
+      setDateStr(outfit.date || initialDate);
+      setTitle(outfit.title);
+      setNotes(outfit.notes);
+      setOccasion(outfit.occasion);
+      setAudience(outfit.audience || "unisex");
+      setContentTypes(
+        outfit.content_types?.length ? outfit.content_types : ["outfit"]
+      );
+      setStyleTags(outfit.styles ?? []);
+      setLevel(outfit.level ?? "beginner");
+      setBodyTypes(outfit.body_types ?? []);
+      setMakeupLooks(outfit.makeup_looks ?? []);
+      setVideoUrl(outfit.video_url ?? "");
+      setVisibility(outfit.visibility);
+      setMakeupVisibility(outfit.makeup_visibility || "public");
+      setSelected(outfit.items.map((row) => row.item_id));
+      setProductIds(outfit.products.map((row) => row.item_id));
+      setCanvasMode(outfit.layout_mode === "canvas");
+      setCanvasTransforms(transformsFromOutfit(outfit));
+      setCanvasSelected(outfit.items[0]?.item_id ?? null);
+      setOutfitPhotoUrl(outfit.photo_url);
+      setMakeupPhotoUrl(outfit.makeup_photo_url);
+      setOutfitPhotoLocal(null);
+      setMakeupPhotoLocal(null);
+      setOutfitPhotoRemoved(false);
+      setMakeupPhotoRemoved(false);
+    },
+    [initialDate]
+  );
+
+  const clearRecord = useCallback(() => {
+    setRecordId(null);
+    setTitle("");
+    setNotes("");
+    setOccasion("");
+    setAudience("unisex");
+    setContentTypes(
+      CONTENT_TYPE_OPTIONS.some((option) => option.key === params.content)
+        ? [params.content as OutfitContentType]
+        : ["outfit"]
+    );
+    setStyleTags([]);
+    setLevel("beginner");
+    setBodyTypes([]);
+    setMakeupLooks([]);
+    setVideoUrl("");
+    setVisibility("public");
+    setMakeupVisibility("public");
+    setSelected([]);
+    setProductIds([]);
+    setCanvasMode(false);
+    setCanvasTransforms({});
+    setCanvasSelected(null);
+    setOutfitPhotoUrl(null);
+    setMakeupPhotoUrl(null);
+    setOutfitPhotoLocal(null);
+    setMakeupPhotoLocal(null);
+    setOutfitPhotoRemoved(false);
+    setMakeupPhotoRemoved(false);
+  }, [params.content]);
+
   const load = useCallback(async () => {
     try {
       setError("");
       const all = await getWithRetry<Item[]>("/api/items");
       setItems(all);
-      if (editId) {
-        const outfit = await getWithRetry<Outfit>(`/api/outfits/${editId}`);
-        setDateStr(outfit.date || initialDate);
-        setTitle(outfit.title);
-        setNotes(outfit.notes);
-        setOccasion(outfit.occasion);
-        setAudience(outfit.audience || "unisex");
-        setContentTypes(
-          outfit.content_types?.length ? outfit.content_types : ["outfit"]
+      let outfit: Outfit | null = null;
+      if (initialId) {
+        outfit = await getWithRetry<Outfit>(`/api/outfits/${initialId}`);
+      } else if (loadByDate) {
+        outfit = await getWithRetry<Outfit | null>(
+          `/api/outfits/by-date/${initialDate}`
         );
-        setStyleTags(outfit.styles ?? []);
-        setLevel(outfit.level ?? "beginner");
-        setBodyTypes(outfit.body_types ?? []);
-        setMakeupLooks(outfit.makeup_looks ?? []);
-        setVideoUrl(outfit.video_url ?? "");
-        setVisibility(outfit.visibility);
-        setMakeupVisibility(outfit.makeup_visibility || "public");
-        setSelected(outfit.items.map((row) => row.item_id));
-        setProductIds(outfit.products.map((row) => row.item_id));
-        setCanvasMode(outfit.layout_mode === "canvas");
-        setCanvasTransforms(transformsFromOutfit(outfit));
-        setCanvasSelected(outfit.items[0]?.item_id ?? null);
-        setOutfitPhotoUrl(outfit.photo_url);
-        setMakeupPhotoUrl(outfit.makeup_photo_url);
-        setOutfitPhotoLocal(null);
-        setMakeupPhotoLocal(null);
-        setOutfitPhotoRemoved(false);
-        setMakeupPhotoRemoved(false);
       }
+      if (outfit) applyOutfit(outfit);
     } catch (e: any) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [editId, initialDate]);
+  }, [initialId, initialDate, loadByDate, applyOutfit]);
 
   useFocusEffect(
     useCallback(() => {
@@ -309,7 +361,8 @@ export default function OutfitEditorScreen() {
     ? fullUrl(makeupPhotoUrl)
     : null;
 
-  const countable = selected.length + productIds.length > 0;
+  const countable = selected.length > 0;
+  const hasContent = selected.length + productIds.length > 0;
   const isFuture = dateStr > ymd(new Date());
   const todayStr = ymd(new Date());
   const yesterdayStr = ymd(addDays(new Date(), -1));
@@ -477,7 +530,22 @@ export default function OutfitEditorScreen() {
 
   function shiftDate(delta: number) {
     const base = parseYmd(dateStr) ?? new Date();
-    setDateStr(ymd(addDays(base, delta)));
+    void changeDate(ymd(addDays(base, delta)));
+  }
+
+  async function changeDate(next: string) {
+    if (next === dateStr) return;
+    setDateStr(next);
+    if (!loadByDate) return;
+    try {
+      const found = await getWithRetry<Outfit | null>(
+        `/api/outfits/by-date/${next}`
+      );
+      if (found) applyOutfit(found);
+      else clearRecord();
+    } catch {
+      // 查不到既有紀錄時保留目前表單，儲存前還會再確認一次
+    }
   }
 
   async function pickPhoto(kind: "outfit" | "makeup", camera = false) {
@@ -602,9 +670,22 @@ export default function OutfitEditorScreen() {
       if (outfitPath !== undefined) payload.photo_path = outfitPath;
       if (makeupPath !== undefined) payload.makeup_photo_path = makeupPath;
 
-      const outfit = editId
-        ? await http.patch<Outfit>(`/api/outfits/${editId}`, payload)
+      let targetId = recordId;
+      if (!targetId && loadByDate) {
+        // 最後再確認一次，避免離線或併發時建立同一天的第二筆。
+        try {
+          const existing = await getWithRetry<Outfit | null>(
+            `/api/outfits/by-date/${dateStr}`
+          );
+          if (existing) targetId = existing.id;
+        } catch {
+          // 查詢失敗就照一般建立流程
+        }
+      }
+      const outfit = targetId
+        ? await http.patch<Outfit>(`/api/outfits/${targetId}`, payload)
         : await http.post<Outfit>("/api/outfits", payload);
+      if (!recordId) setRecordId(outfit.id);
 
       if (complete && countable && !isFuture) {
         await http.post(`/api/outfits/${outfit.id}/wear`, {
@@ -627,6 +708,108 @@ export default function OutfitEditorScreen() {
       </View>
     );
   }
+
+  const outfitCard = (
+    <View style={styles.card}>
+      <View style={styles.cardHead}>
+        <Text style={styles.cardTitle}>穿搭</Text>
+        <Text style={styles.cardMeta}>
+          已選 {selected.length} 件 · 都可以留空
+        </Text>
+      </View>
+      <View style={styles.cardBody}>
+        <PhotoCard
+          label="穿搭照"
+          hint="拍照 / 相簿"
+          uri={outfitPreview}
+          kind="outfit"
+          width={110}
+          onPick={(camera) => pickPhoto("outfit", camera)}
+          onRemove={() => removePhoto("outfit")}
+        />
+        <View style={styles.tiles}>
+          {selected.map((id) => {
+            const item = byId.get(id);
+            if (!item) return null;
+            return (
+              <TouchableOpacity
+                key={id}
+                style={styles.tile}
+                onPress={() => toggle(id)}
+                activeOpacity={0.8}
+              >
+                <ItemThumb item={item} size={44} />
+                <View style={styles.tileRemove}>
+                  <Text style={styles.tileRemoveText}>×</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+          <TouchableOpacity
+            style={styles.addTile}
+            onPress={() => setItemPicker(true)}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.addTilePlus}>＋</Text>
+            <Text style={styles.addTileText}>新增單品</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+      {outfitItems.length === 0 ? (
+        <Text style={styles.cardHint}>
+          衣櫃裡沒有穿搭？點「＋ 新增單品」，存完會自動回來帶入已選。
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  const makeupCard = (
+    <View style={styles.card}>
+      <View style={styles.cardHead}>
+        <Text style={styles.cardTitle}>妝容 / 保養</Text>
+        <Text style={styles.cardMeta}>
+          已選 {selectedProducts.length} 項 · 都可以留空
+        </Text>
+      </View>
+      <View style={styles.cardBody}>
+        <PhotoCard
+          label="妝容照"
+          hint="拍照 / 相簿"
+          uri={makeupPreview}
+          kind="makeup"
+          width={110}
+          onPick={(camera) => pickPhoto("makeup", camera)}
+          onRemove={() => removePhoto("makeup")}
+        />
+        <View style={styles.productArea}>
+          {selectedProducts.length > 0 ? (
+            <View style={styles.productChips}>
+              {selectedProducts.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.productChip}
+                  onPress={() => toggleProduct(item.id)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.productChipText} numberOfLines={1}>
+                    {item.name || CATEGORY_LABEL[item.category] || "品項"}
+                  </Text>
+                  <Text style={styles.productChipRemove}>×</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+          <TouchableOpacity
+            style={styles.addWide}
+            onPress={() => setProductPicker(true)}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.addWideText}>＋ 新增品項</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -658,7 +841,7 @@ export default function OutfitEditorScreen() {
               styles.dateChip,
               dateStr === todayStr && styles.dateChipActive,
             ]}
-            onPress={() => setDateStr(todayStr)}
+            onPress={() => void changeDate(todayStr)}
             activeOpacity={0.8}
           >
             <Text
@@ -675,7 +858,7 @@ export default function OutfitEditorScreen() {
               styles.dateChip,
               dateStr === yesterdayStr && styles.dateChipActive,
             ]}
-            onPress={() => setDateStr(yesterdayStr)}
+            onPress={() => void changeDate(yesterdayStr)}
             activeOpacity={0.8}
           >
             <Text
@@ -712,104 +895,27 @@ export default function OutfitEditorScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.card}>
-          <View style={styles.cardHead}>
-            <Text style={styles.cardTitle}>穿搭</Text>
-            <Text style={styles.cardMeta}>
-              已選 {selected.length} 件 · 都可以留空
+        {showFocus ? (
+          <View style={styles.focusBanner}>
+            <Text style={styles.focusBannerText}>
+              {focus === "makeup"
+                ? "正在記錄妝容 / 保養，穿搭內容會保留原樣"
+                : "正在記錄穿搭，妝容 / 保養內容會保留原樣"}
             </Text>
           </View>
-          <View style={styles.cardBody}>
-            <PhotoCard
-              label="穿搭照"
-              hint="拍照 / 相簿"
-              uri={outfitPreview}
-              kind="outfit"
-              width={110}
-              onPick={(camera) => pickPhoto("outfit", camera)}
-              onRemove={() => removePhoto("outfit")}
-            />
-            <View style={styles.tiles}>
-              {selected.map((id) => {
-                const item = byId.get(id);
-                if (!item) return null;
-                return (
-                  <TouchableOpacity
-                    key={id}
-                    style={styles.tile}
-                    onPress={() => toggle(id)}
-                    activeOpacity={0.8}
-                  >
-                    <ItemThumb item={item} size={44} />
-                    <View style={styles.tileRemove}>
-                      <Text style={styles.tileRemoveText}>×</Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity
-                style={styles.addTile}
-                onPress={() => setItemPicker(true)}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.addTilePlus}>＋</Text>
-                <Text style={styles.addTileText}>新增單品</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-          {outfitItems.length === 0 ? (
-            <Text style={styles.cardHint}>
-              衣櫃裡沒有穿搭？點「＋ 新增單品」，存完會自動回來帶入已選。
-            </Text>
-          ) : null}
-        </View>
+        ) : null}
 
-
-        <View style={styles.card}>
-          <View style={styles.cardHead}>
-            <Text style={styles.cardTitle}>妝容 / 保養</Text>
-            <Text style={styles.cardMeta}>
-              已選 {selectedProducts.length} 項 · 都可以留空
-            </Text>
-          </View>
-          <View style={styles.cardBody}>
-            <PhotoCard
-              label="妝容照"
-              hint="拍照 / 相簿"
-              uri={makeupPreview}
-              kind="makeup"
-              width={110}
-              onPick={(camera) => pickPhoto("makeup", camera)}
-              onRemove={() => removePhoto("makeup")}
-            />
-            <View style={styles.productArea}>
-              {selectedProducts.length > 0 ? (
-                <View style={styles.productChips}>
-                  {selectedProducts.map((item) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={styles.productChip}
-                      onPress={() => toggleProduct(item.id)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.productChipText} numberOfLines={1}>
-                        {item.name || CATEGORY_LABEL[item.category] || "品項"}
-                      </Text>
-                      <Text style={styles.productChipRemove}>×</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              ) : null}
-              <TouchableOpacity
-                style={styles.addWide}
-                onPress={() => setProductPicker(true)}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.addWideText}>＋ 新增品項</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
+        {focus === "makeup" ? (
+          <>
+            {makeupCard}
+            {outfitCard}
+          </>
+        ) : (
+          <>
+            {outfitCard}
+            {makeupCard}
+          </>
+        )}
 
         <View style={styles.card}>
           <View style={styles.publishRow}>
@@ -1199,7 +1305,7 @@ export default function OutfitEditorScreen() {
       </ScrollView>
 
       <View style={styles.footer}>
-        {!isFuture && countable ? (
+        {!isFuture && hasContent ? (
           <TouchableOpacity
             style={[styles.ghostBtn, saving && { opacity: 0.5 }]}
             onPress={() => save(false)}
@@ -1223,7 +1329,7 @@ export default function OutfitEditorScreen() {
             <Text style={styles.primaryText}>
               {isFuture
                 ? `排入 ${longDate(dateStr)}`
-                : countable
+                : hasContent
                 ? publishOn
                   ? "儲存並發佈"
                   : "儲存這天"
@@ -1284,7 +1390,6 @@ export default function OutfitEditorScreen() {
                       onPress={() => toggleProduct(item.id)}
                       activeOpacity={0.8}
                     >
-                      <ItemThumb item={item} size={40} />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.productName} numberOfLines={1}>
                           {item.name || "未命名"}
@@ -1487,7 +1592,7 @@ export default function OutfitEditorScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   dateChips: { flexDirection: "row", gap: 8, marginBottom: 12 },
   dateChip: {
@@ -1499,6 +1604,19 @@ const styles = StyleSheet.create({
   dateChipActive: { backgroundColor: colors.primary },
   dateChipText: { fontSize: 12, fontWeight: "700", color: colors.sub },
   dateChipTextActive: { color: "#fff" },
+  focusBanner: {
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 12,
+  },
+  focusBannerText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#6f5a12",
+    lineHeight: 16,
+  },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
@@ -1941,4 +2059,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   modalDoneText: { color: "#fff", fontWeight: "700", fontSize: 13 },
-});
+}));

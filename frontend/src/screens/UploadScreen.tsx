@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -38,7 +37,7 @@ import {
 import { CategoryPicker, EfficacyPicker } from "../components/CategoryPickers";
 import { COLOR_FAMILIES } from "../color";
 import { loadBrandOptions, saveBrandOptions } from "../brands";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 function ChipRow({
   options,
@@ -85,10 +84,12 @@ function SectionTitle({ children }: { children: string }) {
 }
 
 export default function UploadScreen() {
+  useThemeRefresh();
   const params = useLocalSearchParams<{ type?: string }>();
   const [uri, setUri] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
+  const [shade, setShade] = useState("");
   const [itemType, setItemType] = useState(() => {
     const initial = params.type;
     return typeof initial === "string" &&
@@ -217,6 +218,7 @@ export default function UploadScreen() {
       }
       form.append("name", name);
       form.append("brand", brand);
+      form.append("shade", hasClothingFields(itemType) ? "" : shade);
       form.append("item_type", itemType);
       form.append("category", category);
       form.append("color", color);
@@ -246,6 +248,7 @@ export default function UploadScreen() {
     setUri(null);
     setName("");
     setBrand("");
+    setShade("");
     setColor("");
     setSeason("");
     setOccasion("");
@@ -388,6 +391,15 @@ export default function UploadScreen() {
             <Text style={styles.brandAddText}>＋ 新增</Text>
           </TouchableOpacity>
         </View>
+        {!hasClothingFields(itemType) ? (
+          <TextInput
+            style={styles.input}
+            value={shade}
+            onChangeText={setShade}
+            placeholder="色號，例如：02 玫瑰棕（選填）"
+            placeholderTextColor={colors.faint}
+          />
+        ) : null}
         <View style={styles.colorHead}>
           <Text style={styles.fieldLabel}>顏色</Text>
           <Text style={styles.colorHint}>從顏色牆選</Text>
@@ -613,7 +625,7 @@ export default function UploadScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   mediaRow: {
     flexDirection: "row",
@@ -842,4 +854,4 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   saveText: { color: "#fff", fontWeight: "700", fontSize: 15 },
-});
+}));

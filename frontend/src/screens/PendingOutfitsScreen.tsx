@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -12,9 +11,10 @@ import { http } from "../api";
 import { Outfit } from "../types";
 import { longDate, relativeDate } from "../date";
 import { OutfitThumb } from "../components/ItemThumb";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 export default function PendingOutfitsScreen() {
+  useThemeRefresh();
   const [rows, setRows] = useState<Outfit[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -126,7 +126,7 @@ export default function PendingOutfitsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   title: { ...type.title, color: colors.text },
   sub: {
@@ -166,4 +166,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   confirmText: { color: "#fff", fontSize: 12, fontWeight: "700" },
-});
+}));

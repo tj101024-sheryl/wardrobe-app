@@ -10,22 +10,61 @@ from sqlalchemy.orm import Session
 
 from .config import ACCESS_TOKEN_EXPIRE_MINUTES, ALGORITHM, GUEST_MODE, SECRET_KEY
 from .database import get_db
-from .models import User
+from .models import Item, Outfit, User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_guest_user(db: Session) -> User:
-    user = db.query(User).filter(User.username == "guest").first()
+    # 訪客身分必須穩定，不能依賴可修改的 username 或 email。
+    user = db.query(User).filter(User.is_guest.is_(True)).first()
+    if user is not None:
+        return user
+
+    # 舊資料沒有 is_guest：優先找有頭像／有資料的帳號，避免改名後
+    # 又建立一個空白訪客，讓原本的衣服與穿搭看起來消失。
+    candidates = db.query(User).all()
+    best = None
+    best_score = (0, 0, 0)
+    for candidate in candidates:
+        item_count = (
+            db.query(Item).filter(Item.user_id == candidate.id).count()
+        )
+        outfit_count = (
+            db.query(Outfit).filter(Outfit.user_id == candidate.id).count()
+        )
+        score = (
+            1 if candidate.avatar_path else 0,
+            item_count,
+            outfit_count,
+        )
+        if score > best_score:
+            best_score = score
+            best = candidate
+
+    if best is not None and best_score != (0, 0, 0):
+        user = best
+    else:
+        user = (
+            db.query(User)
+            .filter(
+                (User.username == "guest") | (User.email == "guest@local")
+            )
+            .first()
+        )
+
     if user is None:
         user = User(
             email="guest@local",
             username="guest",
             password_hash=hash_password(os.urandom(16).hex()),
+            is_guest=True,
         )
         db.add(user)
-        db.commit()
-        db.refresh(user)
+    else:
+        user.is_guest = True
+    db.commit()
+    db.refresh(user)
     return user
 
 

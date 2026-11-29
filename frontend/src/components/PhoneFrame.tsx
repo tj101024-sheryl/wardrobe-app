@@ -1,6 +1,6 @@
 import React, { ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
-import { colors } from "../theme";
+import { themedStyles } from "../theme";
 
 export const PHONE_MAX_WIDTH = 430;
 
@@ -15,7 +15,7 @@ export function PhoneFrame({ children }: { children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   native: { flex: 1 },
   webOuter: {
     flex: 1,
@@ -33,4 +33,4 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderColor: "rgba(0,0,0,0.06)",
   },
-});
+}));

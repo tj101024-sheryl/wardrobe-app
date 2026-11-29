@@ -4,8 +4,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import {
-  View,
+import {View,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -54,7 +53,7 @@ import FeedFilterSheet, {
   filterKey,
 } from "../components/FeedFilterSheet";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 type Scope = "discover" | "following";
 type FormatFilter = "all" | "photo" | "video" | "tutorial";
@@ -142,13 +141,17 @@ function filtersToLabels(filters: FeedFilterState): string[] {
 function FeedCard({
   outfit,
   width,
+  saved,
   onOpen,
   onLike,
+  onSave,
 }: {
   outfit: Outfit;
   width: number;
+  saved: boolean;
   onOpen: () => void;
   onLike: () => void;
+  onSave: () => void;
 }) {
   const image = outfit.photo_url || outfit.makeup_photo_url;
   const badge = formatBadge(outfit);
@@ -196,9 +199,22 @@ function FeedCard({
       </TouchableOpacity>
       <View style={styles.cardMetaRow}>
         <Text style={styles.cardMeta} numberOfLines={1}>
-          {outfit.owner.username}
+          {outfit.owner.display_name || outfit.owner.username}
           {meta ? ` · ${meta}` : ""}
         </Text>
+        <TouchableOpacity
+          style={styles.likeBtn}
+          onPress={onSave}
+          activeOpacity={0.75}
+          accessibilityLabel={saved ? "取消收藏" : "收藏靈感"}
+        >
+          <Bookmark
+            size={15}
+            color={saved ? colors.accent : colors.sub}
+            fill={saved ? colors.accent : "transparent"}
+            strokeWidth={2}
+          />
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.likeBtn}
           onPress={onLike}
@@ -220,6 +236,7 @@ function FeedCard({
 }
 
 export default function FeedScreen() {
+  useThemeRefresh();
   const [scope, setScope] = useState<Scope>("discover");
   const [domain, setDomain] = useState<FeedDomain>("all");
   const [format, setFormat] = useState<FormatFilter>("all");
@@ -232,6 +249,8 @@ export default function FeedScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [savedMap, setSavedMap] = useState<Map<number, number>>(new Map());
   const [offline, setOffline] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -311,11 +330,23 @@ export default function FeedScreen() {
     }
   }, [scope, domain, format, sort, filters, query, reloadKey]);
 
+  const loadSaved = useCallback(async () => {
+    try {
+      const rows = await http.get<{ outfit_id: number; item_id: number }[]>(
+        "/api/inspiration/feed-map"
+      );
+      setSavedMap(new Map(rows.map((row) => [row.outfit_id, row.item_id])));
+    } catch {
+      // 收藏狀態讀取失敗不影響動態瀏覽
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       setLoading(true);
       void loadFirst();
-    }, [loadFirst])
+      void loadSaved();
+    }, [loadFirst, loadSaved])
   );
 
   const resetList = useCallback(() => {
@@ -471,6 +502,35 @@ export default function FeedScreen() {
         prev.map((row) => (row.id === outfit.id ? outfit : row))
       );
       setError(e.message || "按讚失敗");
+    }
+  }
+
+  async function toggleSave(outfit: Outfit) {
+    const itemId = savedMap.get(outfit.id);
+    setNotice("");
+    try {
+      if (itemId) {
+        await http.del(`/api/inspiration/${itemId}`);
+        setSavedMap((prev) => {
+          const next = new Map(prev);
+          next.delete(outfit.id);
+          return next;
+        });
+        setNotice("已取消收藏");
+      } else {
+        const res = await http.post<{
+          item: { id: number };
+          created: boolean;
+        }>(`/api/inspiration/from-feed/${outfit.id}`);
+        setSavedMap((prev) => {
+          const next = new Map(prev);
+          next.set(outfit.id, res.item.id);
+          return next;
+        });
+        setNotice(res.created ? "已收藏到靈感庫" : "已經收藏過了");
+      }
+    } catch (e: any) {
+      setError(e.message || "收藏失敗");
     }
   }
 
@@ -846,6 +906,8 @@ export default function FeedScreen() {
           </View>
         ) : null}
 
+        {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
         {loading ? (
           <ActivityIndicator color={colors.text} style={{ marginTop: 48 }} />
         ) : items.length === 0 ? (
@@ -859,8 +921,10 @@ export default function FeedScreen() {
                     key={outfit.id}
                     outfit={outfit}
                     width={cardW}
+                    saved={savedMap.has(outfit.id)}
                     onOpen={() => router.push(`/outfit/${outfit.id}`)}
                     onLike={() => void toggleLike(outfit)}
+                    onSave={() => void toggleSave(outfit)}
                   />
                 ))}
               </View>
@@ -929,7 +993,7 @@ export default function FeedScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   content: {
     paddingHorizontal: 16,
@@ -1127,6 +1191,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   errorText: { color: colors.danger, flex: 1, fontSize: 11, lineHeight: 16 },
+  notice: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#3d6b3d",
+  },
   retry: { color: colors.text, fontWeight: "700", fontSize: 11 },
   masonry: {
     flexDirection: "row",
@@ -1231,4 +1302,4 @@ const styles = StyleSheet.create({
   },
   sortOptionText: { fontSize: 13, color: colors.sub },
   sortOptionActive: { color: colors.text, fontWeight: "800" },
-});
+}));

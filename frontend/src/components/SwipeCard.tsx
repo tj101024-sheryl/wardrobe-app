@@ -1,6 +1,5 @@
 import React from "react";
-import {
-  Image,
+import {Image,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -15,7 +14,7 @@ import {
   usageLabel,
 } from "../types";
 import { colorLabel } from "../color";
-import { colors, radius, shadow } from "../theme";
+import { radius, shadow, themedStyles, useThemeRefresh } from "../theme";
 
 export function DeckCardFace({
   item,
@@ -81,6 +80,7 @@ export default function SwipeCard({
   onSwipe: (direction: "left" | "right") => void;
   onDetail: () => void;
 }) {
+  useThemeRefresh();
   const imageHeight = height - 116;
 
   return (
@@ -127,7 +127,7 @@ export default function SwipeCard({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   face: {
     backgroundColor: colors.card,
     borderRadius: 24,
@@ -200,4 +200,4 @@ const styles = StyleSheet.create({
     borderColor: "rgba(0,0,0,0.08)",
   },
   detailText: { fontSize: 10, color: colors.sub, fontWeight: "700" },
-});
+}));

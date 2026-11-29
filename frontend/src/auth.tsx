@@ -39,10 +39,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       const t = await AsyncStorage.getItem(KEY);
-      if (t) {
-        setToken(t);
-        await refresh();
-      }
+      if (t) setToken(t);
+      await refresh();
       setLoading(false);
     })();
   }, []);

@@ -13,24 +13,55 @@
 
 ## 啟動方式
 
-### 1. 後端（port 8000）
+### 最快方式：雙擊 `start.bat`
+
+`start.bat` 會自動：
+
+1. 偵測目前正在上網的網路卡 IP（避免同時有 Wi-Fi／校園網路／熱點時抓錯）。
+2. 用同一個 IP 啟動後端與 Expo：
+   - 後端：`http://<IP>:8000`
+   - Expo：`http://<IP>:8081`
+   - Expo Go：`exp://<IP>:8081`
+3. 關掉這個專案上次留下的舊 Metro／後端，避免 QR 還指向上一個網路的 IP。
+
+手機和電腦要在同一個 Wi-Fi。常用參數：
+
+```bat
+start.bat                  :: 自動偵測 Wi-Fi／有線網路
+start.bat -Hotspot         :: 手機連這台電腦的 Windows 行動熱點
+start.bat -Ip 192.168.1.111 :: 手動指定電腦 IP
+start.bat -DetectOnly      :: 只顯示目前偵測到的 IP，不啟動
+start.bat -Clear           :: 清除 Metro 快取後啟動
+```
+
+> 如果手機連不上，先以管理員執行一次 `fix-firewall.bat`，放行 8081／8000。
+> 校園或公共 Wi-Fi 有時會隔離裝置，這時改用電腦的「行動熱點」再跑 `start.bat -Hotspot` 最穩。
+> Expo Go 必須支援目前的 SDK 58；若顯示版本不相容，請先更新商店中的 Expo Go。
+
+### 手動啟動
+
+#### 1. 後端（port 8000）
 
 ```bash
 cd backend
 pip install -r requirements.txt
 pip install "rembg[cpu]" email-validator
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-### 2. 前端（port 8190）
+#### 2. 前端（port 8081）
 
 ```bash
 cd frontend
 npm install
-npx expo start --web --port 8190
+npx expo start --host lan --port 8081
 ```
 
-開啟 http://localhost:8190
+開啟 http://localhost:8081。手機版 Expo Go 掃描終端機的 QR，或手動輸入
+`exp://<電腦區網IP>:8081`。
+
+> 前端預設會跟隨 Expo 的區網位址找後端；`start.bat` 另外會設定
+> `EXPO_PUBLIC_API_URL=http://<IP>:8000`，所以多網卡時也不會打到舊 IP。
 
 > **測試階段免登入**：後端 `backend/app/config.py` 的 `GUEST_MODE = True`，
 > 開站直接進衣櫃，資料記在 `guest` 帳號下。

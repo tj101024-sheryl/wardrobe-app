@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  Animated,
+import {Animated,
   Easing,
   Modal,
   Platform,
@@ -17,7 +16,7 @@ import {
   Shirt,
   Video,
 } from "lucide-react-native";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 import { ymd } from "../date";
 import { PHONE_MAX_WIDTH } from "./PhoneFrame";
 
@@ -36,6 +35,7 @@ type Row = {
 };
 
 export default function AddSheet({ visible, onClose }: Props) {
+  useThemeRefresh();
   const [anim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -179,7 +179,7 @@ export default function AddSheet({ visible, onClose }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   root: { flex: 1, justifyContent: "flex-end" },
   backdrop: {
     backgroundColor: "rgba(0,0,0,0.45)",
@@ -254,4 +254,4 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.sub,
   },
-});
+}));

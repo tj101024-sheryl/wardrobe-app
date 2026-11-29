@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { Tabs } from "expo-router";
+import { Tabs, router } from "expo-router";
 import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import {
   LucideIcon,
+  Menu,
   Shirt,
   Sparkles,
   Plus,
   Globe,
   User,
 } from "lucide-react-native";
-import { colors } from "../../theme";
+import { colors, themedStyles, useThemeRefresh } from "../../theme";
 import AddSheet from "../../components/AddSheet";
 
 function TabIcon({
@@ -37,6 +38,7 @@ function TabIcon({
 }
 
 export default function TabsLayout() {
+  useThemeRefresh();
   const [addOpen, setAddOpen] = useState(false);
 
   return (
@@ -64,6 +66,7 @@ export default function TabsLayout() {
         name="outfits"
         options={{
           title: "穿搭",
+          headerShown: false,
           tabBarIcon: ({ focused }) => (
             <TabIcon Icon={Sparkles} label="穿搭" focused={focused} />
           ),
@@ -107,6 +110,17 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: "我的",
+          headerRight: () => (
+            <TouchableOpacity
+              onPress={() => router.push("/settings")}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="設定"
+              style={tabStyles.headerMenu}
+            >
+              <Menu size={24} color={colors.text} strokeWidth={2.2} />
+            </TouchableOpacity>
+          ),
           tabBarIcon: ({ focused }) => (
             <TabIcon Icon={User} label="我的" focused={focused} />
           ),
@@ -118,7 +132,7 @@ export default function TabsLayout() {
   );
 }
 
-const tabStyles = StyleSheet.create({
+const tabStyles = themedStyles((colors) => StyleSheet.create({
   bar: {
     backgroundColor: colors.card,
     borderTopColor: colors.divider,
@@ -133,6 +147,7 @@ const tabStyles = StyleSheet.create({
     shadowRadius: 8,
   },
   item: { alignItems: "center", justifyContent: "center", width: 64, gap: 2 },
+  headerMenu: { paddingHorizontal: 16, paddingVertical: 4 },
   label: { fontSize: 10, color: colors.faint, fontWeight: "600" },
   labelActive: { color: colors.text },
   pill: {
@@ -161,4 +176,4 @@ const tabStyles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 6,
   },
-});
+}));

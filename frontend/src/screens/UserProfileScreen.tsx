@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TouchableOpacity,
   StyleSheet,
@@ -8,6 +7,8 @@ import {
   ActivityIndicator,
   RefreshControl,
   useWindowDimensions,
+  Image,
+  Linking,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { http } from "../api";
@@ -15,12 +16,13 @@ import {
   FollowResult,
   Outfit,
   UserProfile,
+  fullUrl,
   outfitRecorded,
 } from "../types";
 import { relativeDate } from "../date";
 import { OutfitPreview } from "../components/OutfitCanvas";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 function Stat({ value, label }: { value: number; label: string }) {
   return (
@@ -67,6 +69,7 @@ function OutfitCard({
 }
 
 export default function UserProfileScreen({ userId }: { userId: number }) {
+  useThemeRefresh();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -151,15 +154,54 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
       }
     >
       <View style={styles.hero}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {profile.username.slice(0, 1).toUpperCase()}
-          </Text>
-        </View>
-        <Text style={styles.name}>{profile.username}</Text>
+        {profile.avatar_url ? (
+          <Image
+            source={{ uri: fullUrl(profile.avatar_url) }}
+            style={styles.avatar}
+          />
+        ) : (
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>
+              {(profile.display_name || profile.username)
+                .slice(0, 1)
+                .toUpperCase()}
+            </Text>
+          </View>
+        )}
+        <Text style={styles.name}>
+          {profile.display_name || profile.username}
+        </Text>
+        {profile.display_name ? (
+          <Text style={styles.handle}>@{profile.username}</Text>
+        ) : null}
         <Text style={styles.bio}>
           {profile.bio || "還沒有介紹自己，先看看他的穿搭吧"}
         </Text>
+        {profile.social_links.length ? (
+          <View style={styles.socialRow}>
+            {profile.social_links.map((link) => (
+              <TouchableOpacity
+                key={link.provider}
+                style={styles.socialChip}
+                activeOpacity={0.8}
+                onPress={() => {
+                  if (link.url) void Linking.openURL(link.url);
+                }}
+              >
+                <Text style={styles.socialChipText}>
+                  {link.provider === "instagram"
+                    ? "IG"
+                    : link.provider === "facebook"
+                    ? "FB"
+                    : link.provider === "discord"
+                    ? "Discord"
+                    : "Apple"}
+                  {link.handle ? ` · ${link.handle}` : ""}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
 
         <View style={styles.statsRow}>
           <Stat value={profile.outfit_count} label="套穿搭" />
@@ -236,7 +278,7 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: "center", justifyContent: "center", padding: 24 },
   hero: {
@@ -256,10 +298,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 12,
+    opacity: 1,
     ...shadow.raised,
   },
   avatarText: { color: "#fff", fontSize: 32, fontWeight: "800" },
   name: { ...type.title, color: colors.text },
+  handle: { fontSize: 11, color: colors.faint, marginTop: 3 },
+  socialRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 10,
+    justifyContent: "center",
+  },
+  socialChip: {
+    backgroundColor: colors.chip,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  socialChipText: { fontSize: 9.5, color: colors.text, fontWeight: "600" },
   bio: {
     ...type.caption,
     color: colors.sub,
@@ -362,4 +420,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   retryText: { color: "#fff", fontWeight: "700", fontSize: 12 },
-});
+}));

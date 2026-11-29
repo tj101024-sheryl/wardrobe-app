@@ -1,6 +1,5 @@
 import React, { useCallback, useRef, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -11,7 +10,7 @@ import {
 } from "react-native";
 import * as Location from "expo-location";
 import { router, useFocusEffect } from "expo-router";
-import { http } from "../api";
+import { http, getWithRetry } from "../api";
 import {
   AutoComposeResult,
   AutoOutfit,
@@ -25,7 +24,7 @@ import {
 import { ItemThumb } from "../components/ItemThumb";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
 import { WEEKDAY_LABELS, ymd, weekdayIndex } from "../date";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 const GROUP_LABELS: { key: keyof WeatherGroups; label: string }[] = [
   { key: "tops", label: "上衣" },
@@ -53,6 +52,7 @@ function weatherEmoji(code: number): string {
 }
 
 export default function WeatherOutfitScreen() {
+  useThemeRefresh();
   const { width } = useWindowDimensions();
   const frame = Math.min(width, PHONE_MAX_WIDTH);
   const groupItemW = (frame - 36 - 24) / 3;
@@ -241,18 +241,65 @@ export default function WeatherOutfitScreen() {
             code: weather.current.code,
           }
         : {};
-      const created = await http.post<Outfit>("/api/outfits", {
-        title: `${outfit.occasion}穿搭`,
-        date: today,
-        occasion: outfit.occasion,
-        weather: snapshot,
-        visibility: "public",
-        makeup_visibility: "public",
-        items: outfit.items.map((item) => ({
-          item_id: item.id,
-          role: outfitRoleOf(item),
-        })),
-      });
+      const picked = outfit.items.map((item) => ({
+        item_id: item.id,
+        role: outfitRoleOf(item),
+      }));
+      const existing = await getWithRetry<Outfit | null>(
+        `/api/outfits/by-date/${today}`
+      );
+      let created: Outfit;
+      if (existing) {
+        // 一天一筆：保留當天既有單品，只把這次推薦加進去。
+        const rows = new Map<
+          number,
+          {
+            item_id: number;
+            role: string;
+            x: number;
+            y: number;
+            scale: number;
+            rotation: number;
+            z_index: number;
+          }
+        >();
+        existing.items.forEach((row) =>
+          rows.set(row.item_id, {
+            item_id: row.item_id,
+            role: row.role,
+            x: row.x,
+            y: row.y,
+            scale: row.scale,
+            rotation: row.rotation,
+            z_index: row.z_index,
+          })
+        );
+        picked.forEach((row) => {
+          if (!rows.has(row.item_id)) {
+            rows.set(row.item_id, {
+              ...row,
+              x: 0,
+              y: 0,
+              scale: 1,
+              rotation: 0,
+              z_index: 0,
+            });
+          }
+        });
+        created = await http.patch<Outfit>(`/api/outfits/${existing.id}`, {
+          items: Array.from(rows.values()),
+        });
+      } else {
+        created = await http.post<Outfit>("/api/outfits", {
+          title: `${outfit.occasion}穿搭`,
+          date: today,
+          occasion: outfit.occasion,
+          weather: snapshot,
+          visibility: "public",
+          makeup_visibility: "public",
+          items: picked,
+        });
+      }
       router.replace(`/outfit/edit?id=${created.id}`);
     } catch (e: any) {
       setError(e.message);
@@ -573,7 +620,7 @@ export default function WeatherOutfitScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   loadingText: {
     textAlign: "center",
@@ -791,4 +838,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   adoptText: { color: "#fff", fontSize: 12, fontWeight: "700" },
-});
+}));

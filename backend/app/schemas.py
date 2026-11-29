@@ -25,7 +25,17 @@ class UserOut(BaseModel):
     id: int
     email: str
     username: str
+    display_name: str = ""
     bio: str
+    phone: str = ""
+    email_verified: bool = False
+    phone_verified: bool = False
+    avatar_url: str | None = None
+    is_active: bool = True
+    default_outfit_visibility: str = "public"
+    default_makeup_visibility: str = "public"
+    allow_search: bool = True
+    allow_follow: bool = True
     notify_enabled: bool = True
     notify_time: str = "08:00"
     created_at: datetime
@@ -36,6 +46,8 @@ class UserBrief(BaseModel):
 
     id: int
     username: str
+    display_name: str = ""
+    avatar_url: str | None = None
 
 
 class NotificationSettingsIn(BaseModel):
@@ -46,6 +58,81 @@ class NotificationSettingsIn(BaseModel):
 class NotificationSettingsOut(BaseModel):
     enabled: bool
     time: str
+
+
+class ProfileUpdate(BaseModel):
+    username: str | None = Field(default=None, min_length=2, max_length=50)
+    display_name: str | None = Field(default=None, max_length=100)
+    bio: str | None = Field(default=None, max_length=500)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=30)
+    default_outfit_visibility: str | None = None
+    default_makeup_visibility: str | None = None
+    allow_search: bool | None = None
+    allow_follow: bool | None = None
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=6, max_length=128)
+
+
+class VerificationRequestOut(BaseModel):
+    ok: bool
+    channel: str
+    target: str
+    expires_in: int = 600
+    dev_code: str | None = None
+
+
+class VerificationConfirmIn(BaseModel):
+    code: str = Field(min_length=4, max_length=8)
+
+
+class SocialLinkIn(BaseModel):
+    handle: str = Field(default="", max_length=100)
+    url: str = Field(default="", max_length=500)
+
+
+class SocialLinkOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    provider: str
+    handle: str = ""
+    url: str = ""
+    linked_at: datetime
+
+
+class PreferencesOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    last_outfit_tab: str = "outfit"
+    last_subcategory: dict = Field(default_factory=dict)
+    recent_subcategories: dict = Field(default_factory=dict)
+    color_palette: list[dict] = Field(default_factory=list)
+    theme_mode: str = "system"
+    accent_color: str = "black"
+    notify_likes: bool = True
+    notify_comments: bool = True
+    notify_follows: bool = True
+    quiet_start: str = "22:00"
+    quiet_end: str = "08:00"
+    reduce_motion: bool = False
+
+
+class PreferencesUpdate(BaseModel):
+    last_outfit_tab: str | None = None
+    last_subcategory: dict | None = None
+    recent_subcategories: dict | None = None
+    color_palette: list[dict] | None = None
+    theme_mode: str | None = None
+    accent_color: str | None = None
+    notify_likes: bool | None = None
+    notify_comments: bool | None = None
+    notify_follows: bool | None = None
+    quiet_start: str | None = None
+    quiet_end: str | None = None
+    reduce_motion: bool | None = None
 
 
 class ItemCreate(BaseModel):
@@ -62,6 +149,7 @@ class ItemCreate(BaseModel):
     expiry: str = ""
     brand: str = ""
     size: str = ""
+    shade: str = ""
     price: str = ""
     efficacy: str = ""
     tags: list[str] = []
@@ -83,6 +171,7 @@ class ItemUpdate(BaseModel):
     expiry: str | None = None
     brand: str | None = None
     size: str | None = None
+    shade: str | None = None
     price: str | None = None
     efficacy: str | None = None
     tags: list[str] | None = None
@@ -105,6 +194,7 @@ class ItemOut(BaseModel):
     expiry: str
     brand: str
     size: str
+    shade: str = ""
     price: str
     efficacy: str = ""
     wear_count: int
@@ -266,6 +356,7 @@ class OutfitOut(BaseModel):
     liked_by_me: bool = False
     is_owner: bool = False
     makeup_hidden: bool = False
+    saved_by_me: bool = False
     like_count: int = 0
     comment_count: int = 0
 
@@ -413,13 +504,17 @@ class FeedOut(BaseModel):
 class UserProfileOut(BaseModel):
     id: int
     username: str
+    display_name: str = ""
     bio: str
+    avatar_url: str | None = None
+    is_active: bool = True
     created_at: datetime
     outfit_count: int
     follower_count: int
     following_count: int
     is_following: bool
     is_me: bool
+    social_links: list[SocialLinkOut] = Field(default_factory=list)
     outfits: list[OutfitOut] = Field(default_factory=list)
 
 
@@ -452,3 +547,80 @@ class CategoryReorderIn(BaseModel):
     item_type: str
     ids: list[int] = Field(min_length=1)
     parent_id: int | None = None
+
+
+class InspirationTagIn(BaseModel):
+    kind: str
+    subcategory: str | None = None
+
+
+class InspirationTagOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: str
+    subcategory: str | None = None
+
+
+class InspirationCreate(BaseModel):
+    source_type: str = "upload"
+    source_url: str | None = None
+    feed_post_id: int | None = None
+    title: str = ""
+    cover_url: str | None = None
+    cover_token: str | None = None
+    content_type: str = "image_text"
+    note: str = ""
+    status: str = "saved"
+    tags: list[InspirationTagIn] = Field(default_factory=list)
+
+
+class InspirationUpdate(BaseModel):
+    title: str | None = None
+    note: str | None = None
+    tags: list[InspirationTagIn] | None = None
+    status: str | None = None
+    remove_kind: str | None = None
+
+
+class InspirationItemOut(BaseModel):
+    id: int
+    source_type: str
+    source_url: str | None = None
+    feed_post_id: int | None = None
+    creator_name: str = ""
+    title: str
+    cover_url: str | None = None
+    content_type: str
+    note: str
+    status: str
+    tags: list[InspirationTagOut] = Field(default_factory=list)
+    outfit_match_count: int = 0
+    makeup_match_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+class InspirationSaveOut(BaseModel):
+    item: InspirationItemOut
+    created: bool
+
+
+class InspirationPreviewIn(BaseModel):
+    url: str = Field(min_length=1, max_length=2000)
+
+
+class InspirationPreviewOut(BaseModel):
+    url: str
+    resolved_url: str
+    source_type: str
+    title: str = ""
+    cover_url: str = ""
+    content_type: str = "image_text"
+    detected_kind: str | None = None
+    detected_subcategory: str | None = None
+    also_kind: bool = False
+    fetched: bool = False
+
+
+class InspirationUploadOut(BaseModel):
+    cover_token: str

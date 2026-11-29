@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  View,
+import {View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -14,7 +13,7 @@ import {
 import { http } from "../api";
 import { OutfitComment } from "../types";
 import { PHONE_MAX_WIDTH } from "./PhoneFrame";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 export default function CommentsModal({
   outfitId,
@@ -27,6 +26,7 @@ export default function CommentsModal({
   onClose: () => void;
   onCountChange?: (outfitId: number, count: number) => void;
 }) {
+  useThemeRefresh();
   const [comments, setComments] = useState<OutfitComment[]>([]);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -138,7 +138,7 @@ export default function CommentsModal({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: colors.overlay,
@@ -208,4 +208,4 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   sendText: { color: "#fff", fontSize: 11, fontWeight: "700" },
-});
+}));

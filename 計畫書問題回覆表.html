@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OOTD Box 計畫書問題回覆表</title>
+<style>
+  :root {
+    --bg: #faf9f7;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --sub: #6f6f76;
+    --faint: #a3a3aa;
+    --border: #ececea;
+    --divider: #f2f1ef;
+    --accent: #c9a227;
+    --accent-soft: #f7f0d8;
+    --danger: #d64545;
+    --black: #1a1a1a;
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC",
+      "Microsoft JhengHei", "PingFang TC", sans-serif;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body { padding-bottom: 80px; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(250, 249, 247, 0.94);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-inner {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    white-space: nowrap;
+  }
+
+  .brand span {
+    color: var(--accent);
+    margin-right: 6px;
+  }
+
+  .progress-wrap {
+    flex: 1;
+    min-width: 160px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .progress-track {
+    flex: 1;
+    height: 6px;
+    background: #e9e7e2;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--black);
+    border-radius: 999px;
+    transition: width 0.2s ease;
+  }
+
+  .progress-text {
+    font-size: 12px;
+    color: var(--sub);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover { border-color: #d8d6d0; background: #fff; }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary { background: var(--black); color: #fff; border-color: var(--black); }
+  .btn.primary:hover { background: #000; }
+  .btn.ghost { background: transparent; }
+  .btn.small { padding: 5px 10px; font-size: 12px; }
+  .btn.danger { color: var(--danger); }
+  .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+  main {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+  }
+
+  .hero {
+    margin-bottom: 26px;
+  }
+
+  .hero h1 {
+    margin: 0 0 8px;
+    font-size: clamp(26px, 4vw, 36px);
+    letter-spacing: -0.8px;
+    line-height: 1.2;
+  }
+
+  .hero p {
+    margin: 0;
+    color: var(--sub);
+    font-size: 14px;
+    max-width: 760px;
+  }
+
+  .meta-card {
+    margin-top: 18px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--sub);
+    margin-bottom: 5px;
+  }
+
+  .field input {
+    width: 100%;
+    border: 1px solid var(--border);
+    background: #fcfbf9;
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--text);
+    outline: none;
+  }
+
+  .field input:focus { border-color: var(--accent); background: #fff; }
+
+  .legend {
+    margin: 22px 0 10px;
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--sub);
+  }
+
+  .legend b { color: var(--text); }
+
+  .group-title {
+    margin: 36px 0 14px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    border-bottom: 2px solid var(--text);
+    padding-bottom: 8px;
+  }
+
+  .group-title h2 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: -0.3px;
+  }
+
+  .group-title span {
+    font-size: 12px;
+    color: var(--sub);
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 20px 18px;
+    margin-bottom: 14px;
+    box-shadow: 0 1px 2px rgba(26, 26, 26, 0.03);
+  }
+
+  .q-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .q-num {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--black);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    margin-top: 1px;
+  }
+
+  .q-title {
+    flex: 1;
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.45;
+    letter-spacing: -0.2px;
+  }
+
+  .q-context {
+    margin: 0 0 14px 46px;
+    color: var(--sub);
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  .q-context code {
+    background: var(--divider);
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 12px;
+    color: #3c3c42;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+
+  fieldset.options {
+    margin: 0 0 14px 46px;
+    padding: 0;
+    border: 0;
+    display: grid;
+    gap: 7px;
+  }
+
+  .option {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    cursor: pointer;
+    background: #fcfbf9;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .option:hover { border-color: #d8d6d0; background: #fff; }
+  .option:has(input:checked) {
+    border-color: var(--text);
+    background: #fff;
+    box-shadow: inset 0 0 0 1px var(--text);
+  }
+
+  .option input {
+    accent-color: var(--black);
+    margin: 4px 0 0;
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+  }
+
+  .option .label {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .badge {
+    display: inline-block;
+    margin-left: 6px;
+    background: var(--accent-soft);
+    color: #7a6113;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    vertical-align: 1px;
+    white-space: nowrap;
+  }
+
+  .note-wrap {
+    margin-left: 46px;
+  }
+
+  .note-wrap label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--sub);
+    margin-bottom: 6px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 76px;
+    resize: vertical;
+    border: 1px solid var(--border);
+    background: #fcfbf9;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 14px;
+    line-height: 1.6;
+    font-family: inherit;
+    color: var(--text);
+    outline: none;
+  }
+
+  textarea:focus { border-color: var(--accent); background: #fff; }
+  textarea::placeholder { color: var(--faint); }
+
+  .q-actions {
+    margin: 10px 0 0 46px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .hint {
+    margin-left: 46px;
+    margin-top: 10px;
+  }
+
+  .hint summary {
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--sub);
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    user-select: none;
+  }
+
+  .hint summary::-webkit-details-marker { display: none; }
+  .hint summary::before {
+    content: "▸";
+    font-size: 10px;
+    transition: transform 0.15s ease;
+  }
+  .hint[open] summary::before { transform: rotate(90deg); }
+
+  .hint-body {
+    margin-top: 8px;
+    border-left: 3px solid var(--accent);
+    background: #fffdf6;
+    border-radius: 0 10px 10px 0;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: #5c5540;
+    line-height: 1.65;
+  }
+
+  .extra-card textarea { min-height: 120px; }
+
+  .footer-actions {
+    margin-top: 28px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .save-state {
+    font-size: 12px;
+    color: var(--faint);
+    margin-left: 2px;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--black);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 100;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    max-width: calc(100vw - 40px);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (max-width: 640px) {
+    .topbar-inner { padding: 12px 14px; gap: 10px; }
+    main { padding: 20px 14px 50px; }
+    .meta-card { grid-template-columns: 1fr; }
+    .card { padding: 16px 14px; }
+    .q-context, fieldset.options, .note-wrap, .q-actions, .hint { margin-left: 0; }
+    .q-head { gap: 10px; }
+    .q-num { width: 30px; height: 30px; border-radius: 9px; font-size: 12px; }
+    .q-title { font-size: 16px; }
+    .toolbar { width: 100%; }
+    .toolbar .btn { flex: 1; text-align: center; }
+    .progress-wrap { order: 3; width: 100%; flex: none; }
+  }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .topbar, .toolbar, .q-actions, .footer-actions, .toast, .save-state { display: none !important; }
+    main { max-width: none; padding: 0; }
+    .card { break-inside: avoid; box-shadow: none; border-color: #ddd; }
+    .option { background: #fff; }
+    .hint { display: none; }
+    textarea { border: 1px solid #ddd; background: #fff; min-height: 50px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span>●</span>OOTD Box 計畫書回覆表</div>
+    <div class="progress-wrap">
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-text" id="progressText">0 / 20</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn small" id="applyAllBtn" type="button">全部套用建議</button>
+      <button class="btn small" id="copyBtn" type="button">複製 Markdown</button>
+      <button class="btn small primary" id="downloadBtn" type="button">下載 .md</button>
+      <button class="btn small ghost" id="printBtn" type="button">列印</button>
+      <button class="btn small danger" id="clearBtn" type="button">清除</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <header class="hero">
+    <h1>計畫書問題回覆表</h1>
+    <p>
+      每個問題都有選項與補充框。可以按「套用建議」帶入我建議的答案，再逐題修改；
+      所有內容會自動存在這台裝置的瀏覽器裡。完成後可下載 Markdown 貼回共筆或報告。
+    </p>
+
+    <div class="meta-card">
+      <div class="field">
+        <label for="author">回答者</label>
+        <input id="author" type="text" placeholder="名字或組員代號" autocomplete="name" />
+      </div>
+      <div class="field">
+        <label for="answerDate">日期</label>
+        <input id="answerDate" type="date" />
+      </div>
+    </div>
+
+    <div class="legend">
+      <span><b>建議</b>：我根據現有程式碼提出的預設答案，可改。</span>
+      <span><b>補充</b>：選項沒涵蓋的細節寫在這裡。</span>
+      <span id="saveState" class="save-state">尚未輸入</span>
+    </div>
+  </header>
+
+  <div id="questions"></div>
+
+  <section class="card extra-card">
+    <div class="q-head">
+      <div class="q-num">+</div>
+      <h2 class="q-title">其他補充／對計畫書的疑問</h2>
+    </div>
+    <div class="note-wrap" style="margin-left:46px">
+      <textarea id="extra" placeholder="任何上面沒問到、但你覺得需要先講清楚的事…"></textarea>
+    </div>
+  </section>
+
+  <div class="footer-actions">
+    <button class="btn primary" id="copyBtn2" type="button">複製 Markdown</button>
+    <button class="btn" id="downloadBtn2" type="button">下載 .md</button>
+    <button class="btn ghost" id="printBtn2" type="button">列印</button>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const QUESTIONS = [
+    /* ---------------- P0 ---------------- */
+    {
+      id: "q1",
+      group: "P0",
+      title: "「今天」是一筆還是兩筆？",
+      context: "目前 <code>Outfit</code> 同時存穿搭與妝容（<code>photo_path/items</code> 與 <code>makeup_photo_path/products</code>）。<code>/api/outfits/today</code> 只回當天最新一筆，但同一天可以有多筆，週曆也只取第一筆。",
+      options: [
+        { value: "a", label: "一天一筆，兩個分頁看同一筆的兩個面向", recommended: true },
+        { value: "b", label: "穿搭、妝容各自一筆" },
+        { value: "c", label: "一天多筆，分頁各自取有內容的最新一筆" }
+      ],
+      noteLabel: "若選 B 或 C，請補充：週曆點一天要開哪一筆？「完成這天」的次數怎麼算？",
+      notePlaceholder: "例如：點一天先列出當天所有紀錄，讓使用者選…",
+      suggestion: "建議 A：一天一筆，兩個分頁是同一筆的兩個檢視；「記錄今天穿搭」與「記錄今天妝容」都進同一個編輯器，只聚焦對應區塊。這樣最不改資料模型，也符合現有 OutfitEditorScreen 的設計。"
+    },
+    {
+      id: "q2",
+      group: "P0",
+      title: "動態貼文刪除後，怎麼顯示「原貼文已刪除」？",
+      context: "動態貼文就是 <code>Outfit</code>；<code>delete_outfit</code> 目前是硬刪除，而且 SQLite 連線沒有開 <code>PRAGMA foreign_keys</code>，<code>ON DELETE SET NULL</code> 不會自動生效。",
+      options: [
+        { value: "a", label: "outfits 改軟刪除（所有動態／個人頁查詢都要過濾）" },
+        { value: "b", label: "收藏當下存標題／封面快照，刪除時由後端標記 source_deleted", recommended: true },
+        { value: "c", label: "直接取消收藏，不顯示刪除狀態" }
+      ],
+      noteLabel: "補充：刪除後要不要保留使用者的筆記、分類與封面？",
+      notePlaceholder: "例如：保留標題與封面快照，只把狀態改成「原貼文已刪除」…",
+      suggestion: "建議 B：收藏當下存標題與封面快照；delete_outfit 額外把引用該貼文的收藏標成 source_deleted，不要依賴 SQLite 外鍵。"
+    },
+    {
+      id: "q3",
+      group: "P0",
+      title: "子分類要用哪一套？",
+      context: "計畫要固定清單（通勤／約會／單品推薦／運動；教學／產品推薦／眼妝／底妝／唇妝），但現有 <code>categories</code> 是每位使用者可自訂的三層樹，<code>items.category</code> 存的是 key。",
+      options: [
+        { value: "a", label: "另建固定 enum，與衣櫃分類脫鉤" },
+        { value: "b", label: "重用 Category（使用者改分類會影響靈感庫）" },
+        { value: "c", label: "固定清單放設定檔，不進 DB", recommended: true }
+      ],
+      noteLabel: "補充：「最近使用」與分頁上次選擇要存後端還是本機？",
+      notePlaceholder: "例如：存後端 user preference，換裝置才會一致…",
+      suggestion: "建議 C：v1 用設定檔固定清單，不進 DB；最近使用與上次分頁存後端 user preference，換裝置才會一致。"
+    },
+    {
+      id: "q4",
+      group: "P0",
+      title: "內容類型與來源怎麼對應？",
+      context: "靈感庫是 <code>image_text / video / tutorial</code>；動態是 <code>outfit / makeup / skincare / tutorial / review</code>，而且只有 <code>video_url</code> 能判斷影片。<code>other_link</code> 在 model 有，但 UI 來源篩選沒有。",
+      options: [
+        { value: "a", label: "review 先映射圖文；來源篩選補「其他連結」", recommended: true },
+        { value: "b", label: "另立「產品推薦」內容類型" },
+        { value: "c", label: "只收三個平台，不接受其他連結" }
+      ],
+      noteLabel: "補充：抓不到影片資訊時預設什麼？review 沒有 products 時算哪一類？",
+      notePlaceholder: "例如：抓不到就留空，讓使用者在快速儲存面板選…",
+      suggestion: "建議 A：review 先映射圖文，來源篩選補「其他連結」；preview 不確定時留空讓使用者選。若報告需要更細，可再加「產品推薦」類型。"
+    },
+    {
+      id: "q5",
+      group: "P0",
+      title: "同一連結存兩邊的去重規則？",
+      context: "<code>unique(user_id, source_url)</code> 會讓「先存穿搭、再存妝容」直接失敗。上傳與動態的 <code>source_url</code> 若存空字串，也會擋住第二筆。",
+      options: [
+        { value: "a", label: "自動合併成同一筆，加第二個 tag，提示「已加入妝容」", recommended: true },
+        { value: "b", label: "允許兩筆獨立存在" },
+        { value: "c", label: "顯示「已收藏」不動作" }
+      ],
+      noteLabel: "補充：短連結與追蹤參數要不要先正規化？",
+      notePlaceholder: "例如：移除 utm_*、解析 xhslink 短連結後再比對…",
+      suggestion: "建議 A：自動合併成同一筆、加第二個 tag，並提示「已加入妝容」；source_url 先正規化，上傳／動態用 NULL。"
+    },
+    {
+      id: "q6",
+      group: "P0",
+      title: "私人靈感庫 vs 公開的 /files",
+      context: "<code>main.py</code> 把 <code>data/</code> 掛在 <code>/files</code>，沒有登入驗證；封面縮圖若存進 uploads，拿到 UUID 檔名就能看。UUID 難猜，但不是權限控制。",
+      options: [
+        { value: "a", label: "新功能改走需登入的 cover 端點", recommended: true },
+        { value: "b", label: "全部圖片都改走需登入的端點" },
+        { value: "c", label: "接受現狀，UUID 當作保護" }
+      ],
+      noteLabel: "補充：既有衣櫃與動態圖片要不要一起改？",
+      notePlaceholder: "例如：新功能先做，既有 /files 列為已知限制…",
+      suggestion: "建議 A：新功能的封面走需登入的 /api/inspiration/:id/cover；既有 /files 在報告中列為已知限制。"
+    },
+    {
+      id: "q7",
+      group: "P0",
+      title: "要不要直接強化現有 /api/scrape？",
+      context: "現有 scrape 接受任意 <code>http(s)</code>、<code>follow_redirects=True</code>、<code>verify=False</code>、整包 <code>resp.text</code>，沒有內網阻擋、redirect 次數或大小上限。計畫卻要求 SSRF 防護。",
+      options: [
+        { value: "a", label: "直接改 /api/scrape（衣櫃貼連結行為會變）" },
+        { value: "b", label: "另寫 inspiration/preview（重複程式碼）" },
+        { value: "c", label: "抽出共用 safe_fetch", recommended: true }
+      ],
+      noteLabel: "補充：verify=False 要不要關掉？",
+      notePlaceholder: "例如：關掉，或只保留給明確允許的站…",
+      suggestion: "建議 C：抽出共用 safe_fetch，衣櫃與靈感庫都受惠；verify=False 只保留給明確允許的站，或直接移除。"
+    },
+    {
+      id: "q8",
+      group: "P0",
+      title: "部署與 guest mode",
+      context: "Vercel／Netlify 不適合 FastAPI + SQLite + rembg + 本機檔案。另外 <code>GUEST_MODE=True</code> 時所有人共用 guest，靈感庫「私人」無法驗收。",
+      options: [
+        { value: "a", label: "區網 + cloudflared／ngrok" },
+        { value: "b", label: "一台 VM／Docker", recommended: true },
+        { value: "c", label: "真的改 serverless（不建議）" }
+      ],
+      noteLabel: "補充：隱私驗收要不要把 GUEST_MODE 切回 False？",
+      notePlaceholder: "例如：驗收私人資料時切回登入模式，平日開發維持 guest…",
+      suggestion: "建議 B（VM／Docker）或 A（區網 + cloudflared）；隱私驗收時把 GUEST_MODE 設 False。"
+    },
+
+    /* ---------------- P1 ---------------- */
+    {
+      id: "q9",
+      group: "P1",
+      title: "勾「同時加入妝容」時，另一邊的子分類是什麼？",
+      context: "快速儲存面板只有一組子分類膠囊，兩邊的 key 不同。",
+      options: [
+        { value: "a", label: "另一邊留空，進待整理", recommended: true },
+        { value: "b", label: "再跳一次選擇，讓使用者選另一邊的子分類" },
+        { value: "c", label: "沿用同一子分類" }
+      ],
+      noteLabel: "補充：如果留空，整理模式要優先顯示這些項目嗎？",
+      notePlaceholder: "例如：留空後在待整理最前面…",
+      suggestion: "建議 A：另一邊先留空，進待整理，之後在整理模式補。"
+    },
+    {
+      id: "q10",
+      group: "P1",
+      title: "「移到另一邊」與「移除」的語意？",
+      context: "一筆可能有兩個 tag；從動態取消收藏時，使用者也可能已經編輯過筆記與分類。",
+      options: [
+        { value: "a", label: "拆成「從此庫移除」與「刪除項目」兩個動作", recommended: true },
+        { value: "b", label: "移動＝整個換庫，兩邊 tag 都重設" },
+        { value: "c", label: "取消收藏＝刪除整筆" }
+      ],
+      noteLabel: "補充：取消收藏時，已編輯的筆記／分類要保留嗎？",
+      notePlaceholder: "例如：取消收藏只解除引用，筆記與分類保留…",
+      suggestion: "建議 A：兩個動作分開；取消收藏只解除引用、保留筆記與分類，並提示原貼文已移除。"
+    },
+    {
+      id: "q11",
+      group: "P1",
+      title: "示意圖的「未分類」矛盾",
+      context: "03／04 圖中「這件外套好百搭」「平價唇釉推薦」右上角是「未分類」，下方卻顯示「單品推薦／產品推薦」。",
+      options: [
+        { value: "a", label: "未分類只顯示「未分類 · 圖文」", recommended: true },
+        { value: "b", label: "仍顯示子分類，兩個標籤並存" },
+        { value: "c", label: "改成別的分類標籤" }
+      ],
+      noteLabel: "補充：示意圖要修正，還是以文字規格為準？",
+      notePlaceholder: "例如：示意圖視為 mock 錯誤，以文字規格為準…",
+      suggestion: "建議 A：未分類卡片不顯示子分類，避免語意衝突；示意圖視為 mock 錯誤。"
+    },
+    {
+      id: "q12",
+      group: "P1",
+      title: "「我的化妝品」與「品牌偏好」的頁面規格",
+      context: "計畫只放卡片，沒有頁面內容；<code>Item</code> 沒有色號欄位，只有 <code>name / brand / color / color_hex / size / efficacy / expiry</code>。",
+      options: [],
+      noteLabel: "請回答：新頁或帶參數進衣櫃？色號要新增 shade 還是用 color／size？品牌統計範圍？品牌字串要不要正規化？",
+      notePlaceholder: "例如：兩者都做成獨立頁；新增 shade；只統計 makeup + skincare；品牌 trim + 忽略大小寫…",
+      suggestion: "建議：兩者都做成獨立頁；色號新增 shade 欄位；品牌統計只算 makeup + skincare；品牌以 trim + 忽略大小寫統計。"
+    },
+    {
+      id: "q13",
+      group: "P1",
+      title: "既有的「天氣穿搭」「最近穿搭」「過期未確認」要留嗎？",
+      context: "示意圖只有三張卡，但現有 <code>OutfitsScreen</code> 有這三塊。計畫沒寫的行為照規則是「沿用現有」，兩者衝突。",
+      options: [
+        { value: "a", label: "主畫面只留三張卡；天氣與過期確認移到別處", recommended: true },
+        { value: "b", label: "全部保留在主畫面" },
+        { value: "c", label: "全部移除" }
+      ],
+      noteLabel: "補充：最近穿搭要放哪裡？",
+      notePlaceholder: "例如：最近穿搭保留在穿搭分頁底部…",
+      suggestion: "建議 A：主畫面只留示意圖的三張卡；天氣穿搭與過期確認移到通知或次層入口，最近穿搭可保留在穿搭分頁底部。"
+    },
+    {
+      id: "q14",
+      group: "P1",
+      title: "穿著／使用次數怎麼分？",
+      context: "現在「完成這天」把 <code>items + products</code> 一起計入 <code>wear_logs</code>；分頁後兩邊都放按鈕可能重複計算。",
+      options: [
+        { value: "a", label: "只放穿搭分頁", recommended: true },
+        { value: "b", label: "兩邊都放，但分開計算" },
+        { value: "c", label: "妝容另做「使用次數」" }
+      ],
+      noteLabel: "補充：妝容的使用次數本期要做嗎？",
+      notePlaceholder: "例如：本期先不做，列為後續…",
+      suggestion: "建議 A：v1 只放穿搭分頁；妝容使用次數列為後續。"
+    },
+    {
+      id: "q15",
+      group: "P1",
+      title: "自動判斷的細節",
+      context: "計畫說「同時命中兩邊且各自明顯」，但沒有門檻；小紅書標題多為簡體。",
+      options: [],
+      noteLabel: "請回答：命中門檻？關鍵字是否收簡體／英文？上次子分類是全域還是分庫？review 沒 products 進哪庫？",
+      notePlaceholder: "例如：命中數差 ≥ 2 才算明顯；繁簡＋英文都收；上次子分類分庫記；review 沒 products 不自動選…",
+      suggestion: "建議：命中數差 ≥ 2 才算明顯；關鍵字繁簡＋英文都收；上次子分類分庫記；review 沒 products 時不自動選，讓使用者選。"
+    },
+    {
+      id: "q16",
+      group: "P1",
+      title: "多選上傳 vs 文案",
+      context: "空狀態寫「從相簿選一張就能存」，計畫卻說可一次選多張。",
+      options: [
+        { value: "a", label: "支援多選，全部套用同一分類", recommended: true },
+        { value: "b", label: "只支援單選" },
+        { value: "c", label: "支援多選，但每張分開選分類" }
+      ],
+      noteLabel: "補充：空狀態文案要不要改成「選照片」？",
+      notePlaceholder: "例如：改成「從相簿選照片」…",
+      suggestion: "建議 A：支援多選並套用同一分類，文案改成「選照片」。"
+    },
+    {
+      id: "q17",
+      group: "P1",
+      title: "列表載入策略",
+      context: "<code>GET /api/inspiration</code> 沒有 cursor，但現有 feed 有 cursor 與離線快取。",
+      options: [
+        { value: "a", label: "先一次載入", recommended: true },
+        { value: "b", label: "一開始就 cursor + 無限捲動" },
+        { value: "c", label: "先一次載入，但保留 cursor 介面" }
+      ],
+      noteLabel: "補充：要不要沿用現有離線快取？",
+      notePlaceholder: "例如：私人庫量小，先不快取…",
+      suggestion: "建議 A：私人庫量小，先一次載入；超過 100 筆再加 cursor。"
+    },
+    {
+      id: "q18",
+      group: "P1",
+      title: "測試範圍",
+      context: "目前專案沒有 pytest／Jest。計畫要求單元與整合測試，平台回應若不 mock 會不穩。",
+      options: [
+        { value: "a", label: "後端 pytest + mock 平台回應", recommended: true },
+        { value: "b", label: "只做手動驗收" },
+        { value: "c", label: "前後端都加自動化測試" }
+      ],
+      noteLabel: "補充：前端要加 Jest／React Native Testing Library 嗎？",
+      notePlaceholder: "例如：前端只做 tsc + lint + 手動…",
+      suggestion: "建議 A：後端 pytest 覆蓋分類、平台辨識、去重、preview 失敗情境；前端用 tsc／lint + 手動。"
+    },
+    {
+      id: "q19",
+      group: "P1",
+      title: "Web 長按不好用",
+      context: "計畫寫「長按或點更多」，桌面瀏覽器長按體驗差。",
+      options: [
+        { value: "a", label: "卡片永遠顯示「⋯」", recommended: true },
+        { value: "b", label: "保留長按" },
+        { value: "c", label: "兩者都做" }
+      ],
+      noteLabel: "補充：手機版要不要保留長按？",
+      notePlaceholder: "例如：手機保留長按，桌面顯示「⋯」…",
+      suggestion: "建議 A：桌面與手機都顯示「⋯」，長按只當輔助。"
+    },
+    {
+      id: "q20",
+      group: "P1",
+      title: "剪貼簿",
+      context: "目前沒有 <code>expo-clipboard</code> 依賴；Web 的 clipboard API 需要安全情境與權限。",
+      options: [
+        { value: "a", label: "Web 用 navigator.clipboard + fallback", recommended: true },
+        { value: "b", label: "加 expo-clipboard" },
+        { value: "c", label: "不做讀取，只允許手動貼上" }
+      ],
+      noteLabel: "補充：被拒絕權限時的提示文案？",
+      notePlaceholder: "例如：顯示「請手動貼上連結」…",
+      suggestion: "建議 A：web-only 用 navigator.clipboard.readText()，失敗就退回手動貼上，不加原生依賴。"
+    }
+  ];
+
+  const STORAGE_KEY = "ootd-plan-answers-v1";
+  let state = loadState();
+  let saveTimer = null;
+
+  const questionsEl = document.getElementById("questions");
+  const progressFill = document.getElementById("progressFill");
+  const progressText = document.getElementById("progressText");
+  const saveStateEl = document.getElementById("saveState");
+  const toastEl = document.getElementById("toast");
+  const authorEl = document.getElementById("author");
+  const dateEl = document.getElementById("answerDate");
+  const extraEl = document.getElementById("extra");
+
+  function loadState() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") || {};
+    } catch {
+      return {};
+    }
+  }
+
+  function ensure(id) {
+    if (!state[id]) state[id] = { choice: "", note: "" };
+    return state[id];
+  }
+
+  function saveState(immediate) {
+    clearTimeout(saveTimer);
+    const run = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const now = new Date();
+        saveStateEl.textContent = "已自動儲存 " + now.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit" });
+      } catch {
+        saveStateEl.textContent = "無法自動儲存（瀏覽器限制）";
+      }
+      updateProgress();
+    };
+    if (immediate) run();
+    else saveTimer = setTimeout(run, 250);
+  }
+
+  function updateProgress() {
+    const total = QUESTIONS.length;
+    let done = 0;
+    for (const q of QUESTIONS) {
+      const s = state[q.id] || {};
+      if ((s.choice && s.choice !== "") || (s.note && s.note.trim())) done++;
+    }
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    progressFill.style.width = pct + "%";
+    progressText.textContent = done + " / " + total;
+  }
+
+  function optionList(q) {
+    return q.options.concat([{ value: "other", label: "其他（請在下方補充）" }]);
+  }
+
+  function render() {
+    questionsEl.innerHTML = "";
+
+    ["P0", "P1"].forEach((group) => {
+      const groupTitle = document.createElement("div");
+      groupTitle.className = "group-title";
+      groupTitle.innerHTML =
+        group === "P0"
+          ? "<h2>必須先決定（P0）</h2><span>會影響 schema 與路由，建議先回答</span>"
+          : "<h2>規格細節（P1）</h2><span>可以先給預設值，實作時再調整</span>";
+      questionsEl.appendChild(groupTitle);
+
+      QUESTIONS.filter((q) => q.group === group).forEach((q, index) => {
+        const s = ensure(q.id);
+        const card = document.createElement("section");
+        card.className = "card";
+        card.id = q.id;
+
+        const num = q.id.replace("q", "Q");
+        const head = document.createElement("div");
+        head.className = "q-head";
+        head.innerHTML =
+          '<div class="q-num">' + num + "</div>" +
+          '<h3 class="q-title">' + q.title + "</h3>";
+        card.appendChild(head);
+
+        if (q.context) {
+          const ctx = document.createElement("p");
+          ctx.className = "q-context";
+          ctx.innerHTML = q.context;
+          card.appendChild(ctx);
+        }
+
+        if (q.options.length) {
+          const fs = document.createElement("fieldset");
+          fs.className = "options";
+          optionList(q).forEach((opt) => {
+            const label = document.createElement("label");
+            label.className = "option";
+            const input = document.createElement("input");
+            input.type = "radio";
+            input.name = q.id;
+            input.value = opt.value;
+            input.checked = s.choice === opt.value;
+            input.addEventListener("change", () => {
+              ensure(q.id).choice = opt.value;
+              saveState();
+            });
+            const span = document.createElement("span");
+            span.className = "label";
+            span.innerHTML =
+              opt.label + (opt.recommended ? '<span class="badge">建議</span>' : "");
+            label.appendChild(input);
+            label.appendChild(span);
+            fs.appendChild(label);
+          });
+          card.appendChild(fs);
+        }
+
+        const noteWrap = document.createElement("div");
+        noteWrap.className = "note-wrap";
+        const noteId = q.id + "-note";
+        noteWrap.innerHTML =
+          '<label for="' + noteId + '">' + (q.noteLabel || "補充回答") + "</label>";
+        const ta = document.createElement("textarea");
+        ta.id = noteId;
+        ta.placeholder = q.notePlaceholder || "把你的答案寫在這裡…";
+        ta.value = s.note || "";
+        ta.addEventListener("input", () => {
+          ensure(q.id).note = ta.value;
+          saveState();
+        });
+        noteWrap.appendChild(ta);
+        card.appendChild(noteWrap);
+
+        const actions = document.createElement("div");
+        actions.className = "q-actions";
+        const applyBtn = document.createElement("button");
+        applyBtn.type = "button";
+        applyBtn.className = "btn small";
+        applyBtn.textContent = "套用建議";
+        applyBtn.addEventListener("click", () => applySuggestion(q, card));
+        actions.appendChild(applyBtn);
+        card.appendChild(actions);
+
+        if (q.suggestion) {
+          const details = document.createElement("details");
+          details.className = "hint";
+          const summary = document.createElement("summary");
+          summary.textContent = "查看建議";
+          const body = document.createElement("div");
+          body.className = "hint-body";
+          body.textContent = q.suggestion;
+          details.appendChild(summary);
+          details.appendChild(body);
+          card.appendChild(details);
+        }
+
+        questionsEl.appendChild(card);
+      });
+    });
+
+    updateProgress();
+  }
+
+  function applySuggestion(q, card) {
+    const s = ensure(q.id);
+    const rec = q.options.find((o) => o.recommended);
+    if (rec) {
+      s.choice = rec.value;
+      const input = card.querySelector('input[name="' + q.id + '"][value="' + rec.value + '"]');
+      if (input) input.checked = true;
+    }
+    const ta = card.querySelector("textarea");
+    if (q.suggestion && ta && !ta.value.trim()) {
+      ta.value = q.suggestion;
+      s.note = q.suggestion;
+    }
+    saveState(true);
+    toast(rec || q.suggestion ? "已套用建議，可再修改" : "已套用");
+  }
+
+  function applyAllSuggestions() {
+    const ok = confirm("這會把所有題目套用建議答案，你仍然可以逐題修改。要繼續嗎？");
+    if (!ok) return;
+
+    QUESTIONS.forEach((q) => {
+      const s = ensure(q.id);
+      const rec = q.options.find((o) => o.recommended);
+      if (rec) s.choice = rec.value;
+      if (q.suggestion && !(s.note || "").trim()) s.note = q.suggestion;
+    });
+
+    // 重新渲染，讓所有 radio 與 textarea 同步
+    render();
+    saveState(true);
+    toast("已全部套用建議，請逐題確認");
+  }
+
+  function answeredLabel(q) {
+    const s = state[q.id] || {};
+    const opt = optionList(q).find((o) => o.value === s.choice);
+    return opt ? opt.label : "（未選擇）";
+  }
+
+  function toMarkdown() {
+    const author = (authorEl.value || "").trim() || "（未填）";
+    const date = dateEl.value || "（未填）";
+    let md = "# OOTD Box 計畫書問題回覆表\n\n";
+    md += "- 回答者：" + author + "\n";
+    md += "- 日期：" + date + "\n\n";
+
+    ["P0", "P1"].forEach((group) => {
+      md += "## " + (group === "P0" ? "必須先決定（P0）" : "規格細節（P1）") + "\n\n";
+      QUESTIONS.filter((q) => q.group === group).forEach((q) => {
+        const s = state[q.id] || {};
+        const note = (s.note || "").trim() || "（未填）";
+        md += "### " + q.id.toUpperCase() + " " + q.title + "\n\n";
+        if (q.options.length) {
+          md += "**選擇：** " + answeredLabel(q) + "\n\n";
+        }
+        md += "**補充：**\n" + note + "\n\n";
+      });
+    });
+
+    const extra = (extraEl.value || "").trim();
+    md += "## 其他補充\n\n" + (extra || "（無）") + "\n";
+    return md;
+  }
+
+  async function copyMarkdown() {
+    const text = toMarkdown();
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("已複製 Markdown");
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        toast("已複製 Markdown");
+      } catch {
+        toast("複製失敗，請用「下載 .md」");
+      }
+      ta.remove();
+    }
+  }
+
+  function downloadMarkdown() {
+    const text = toMarkdown();
+    const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "計畫書問題回覆.md";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("已下載 計畫書問題回覆.md");
+  }
+
+  function clearAll() {
+    const ok = confirm("確定要清除所有回答嗎？此動作無法復原。");
+    if (!ok) return;
+    state = {};
+    localStorage.removeItem(STORAGE_KEY);
+    authorEl.value = "";
+    extraEl.value = "";
+    render();
+    saveState(true);
+    toast("已清除");
+  }
+
+  let toastTimer = null;
+  function toast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+  }
+
+  function initMeta() {
+    const meta = state.__meta || {};
+    authorEl.value = meta.author || "";
+    if (meta.date) {
+      dateEl.value = meta.date;
+    } else {
+      const d = new Date();
+      const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 10);
+      dateEl.value = iso;
+    }
+    extraEl.value = meta.extra || "";
+
+    authorEl.addEventListener("input", () => {
+      state.__meta = { ...(state.__meta || {}), author: authorEl.value };
+      saveState();
+    });
+    dateEl.addEventListener("change", () => {
+      state.__meta = { ...(state.__meta || {}), date: dateEl.value };
+      saveState();
+    });
+    extraEl.addEventListener("input", () => {
+      state.__meta = { ...(state.__meta || {}), extra: extraEl.value };
+      saveState();
+    });
+  }
+
+  document.getElementById("applyAllBtn").addEventListener("click", applyAllSuggestions);
+  document.getElementById("copyBtn").addEventListener("click", copyMarkdown);
+  document.getElementById("copyBtn2").addEventListener("click", copyMarkdown);
+  document.getElementById("downloadBtn").addEventListener("click", downloadMarkdown);
+  document.getElementById("downloadBtn2").addEventListener("click", downloadMarkdown);
+  document.getElementById("printBtn").addEventListener("click", () => window.print());
+  document.getElementById("printBtn2").addEventListener("click", () => window.print());
+  document.getElementById("clearBtn").addEventListener("click", clearAll);
+
+  initMeta();
+  render();
+  saveStateEl.textContent = "會自動儲存在這台裝置";
+</script>
+</body>
+</html>

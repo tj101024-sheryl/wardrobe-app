@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import {
   View,
   Text,
+  TextInput,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
@@ -19,7 +20,7 @@ import {
   syncOutfitReminders,
 } from "../notifications";
 import { useFocusEffect } from "expo-router";
-import { colors, radius, shadow, type } from "../theme";
+import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
 const MINUTES = Array.from({ length: 12 }, (_, i) =>
@@ -27,6 +28,7 @@ const MINUTES = Array.from({ length: 12 }, (_, i) =>
 );
 
 export default function NotificationSettingsScreen() {
+  useThemeRefresh();
   const [enabled, setEnabled] = useState(true);
   const [time, setTime] = useState("08:00");
   const [permission, setPermission] = useState<boolean | null>(null);
@@ -38,6 +40,11 @@ export default function NotificationSettingsScreen() {
   const [picker, setPicker] = useState(false);
   const [hour, setHour] = useState("08");
   const [minute, setMinute] = useState("00");
+  const [notifyLikes, setNotifyLikes] = useState(true);
+  const [notifyComments, setNotifyComments] = useState(true);
+  const [notifyFollows, setNotifyFollows] = useState(true);
+  const [quietStart, setQuietStart] = useState("22:00");
+  const [quietEnd, setQuietEnd] = useState("08:00");
 
   const load = useCallback(async () => {
     try {
@@ -47,6 +54,22 @@ export default function NotificationSettingsScreen() {
       setEnabled(settings.enabled);
       setTime(settings.time || "08:00");
       setPermission(await notificationPermission());
+      try {
+        const prefs = await http.get<{
+          notify_likes: boolean;
+          notify_comments: boolean;
+          notify_follows: boolean;
+          quiet_start: string;
+          quiet_end: string;
+        }>("/api/preferences");
+        setNotifyLikes(prefs.notify_likes);
+        setNotifyComments(prefs.notify_comments);
+        setNotifyFollows(prefs.notify_follows);
+        setQuietStart(prefs.quiet_start || "22:00");
+        setQuietEnd(prefs.quiet_end || "08:00");
+      } catch {
+        // 偏好讀取失敗不影響每日提醒
+      }
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -98,6 +121,12 @@ export default function NotificationSettingsScreen() {
   function toggle(next: boolean) {
     setEnabled(next);
     save(next, time);
+  }
+
+  function updatePref(patch: Record<string, unknown>) {
+    void http.patch("/api/preferences", patch).catch((e: any) => {
+      setError(e.message || "儲存失敗");
+    });
   }
 
   function openPicker() {
@@ -158,6 +187,97 @@ export default function NotificationSettingsScreen() {
           <Text style={styles.timeText}>{time}</Text>
           <Text style={styles.chevron}>›</Text>
         </TouchableOpacity>
+      </View>
+
+      <Text style={styles.sectionTitle}>互動通知</Text>
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>按讚通知</Text>
+            <Text style={styles.rowSub}>有人喜歡你的穿搭時通知</Text>
+          </View>
+          <Switch
+            value={notifyLikes}
+            onValueChange={(value) => {
+              setNotifyLikes(value);
+              updatePref({ notify_likes: value });
+            }}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor="#fff"
+          />
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>留言通知</Text>
+            <Text style={styles.rowSub}>有人留言時通知</Text>
+          </View>
+          <Switch
+            value={notifyComments}
+            onValueChange={(value) => {
+              setNotifyComments(value);
+              updatePref({ notify_comments: value });
+            }}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor="#fff"
+          />
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>新粉絲通知</Text>
+            <Text style={styles.rowSub}>有人追蹤你時通知</Text>
+          </View>
+          <Switch
+            value={notifyFollows}
+            onValueChange={(value) => {
+              setNotifyFollows(value);
+              updatePref({ notify_follows: value });
+            }}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor="#fff"
+          />
+        </View>
+      </View>
+
+      <Text style={styles.sectionTitle}>安靜時段</Text>
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>開始</Text>
+            <Text style={styles.rowSub}>這段時間不推播互動通知</Text>
+          </View>
+          <TextInput
+            style={styles.timeInput}
+            value={quietStart}
+            onChangeText={setQuietStart}
+            onEndEditing={() => {
+              if (/^\d{2}:\d{2}$/.test(quietStart)) {
+                updatePref({ quiet_start: quietStart });
+              }
+            }}
+            placeholder="22:00"
+            placeholderTextColor={colors.faint}
+          />
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>結束</Text>
+          </View>
+          <TextInput
+            style={styles.timeInput}
+            value={quietEnd}
+            onChangeText={setQuietEnd}
+            onEndEditing={() => {
+              if (/^\d{2}:\d{2}$/.test(quietEnd)) {
+                updatePref({ quiet_end: quietEnd });
+              }
+            }}
+            placeholder="08:00"
+            placeholderTextColor={colors.faint}
+          />
+        </View>
       </View>
 
       {enabled && permission === false && Platform.OS !== "web" ? (
@@ -293,7 +413,7 @@ export default function NotificationSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   card: {
     backgroundColor: colors.card,
@@ -312,6 +432,27 @@ const styles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
+  },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.sub,
+    marginTop: 22,
+    marginBottom: 8,
+    marginLeft: 2,
+  },
+  timeInput: {
+    width: 78,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
+    borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.text,
+    textAlign: "center",
   },
   timeText: { fontSize: 16, fontWeight: "800", color: colors.text },
   chevron: { fontSize: 20, color: colors.faint },
@@ -418,4 +559,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   pickerPrimaryText: { fontSize: 13, fontWeight: "700", color: "#fff" },
-});
+}));
