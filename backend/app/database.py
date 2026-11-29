@@ -79,6 +79,10 @@ def _migrate():
             cur.execute(
                 "ALTER TABLE items ADD COLUMN color_hex VARCHAR(7) DEFAULT ''"
             )
+        if "length_cm" not in cols:
+            cur.execute(
+                "ALTER TABLE items ADD COLUMN length_cm FLOAT"
+            )
         if "last_worn_on" not in cols:
             cur.execute(
                 "ALTER TABLE items ADD COLUMN last_worn_on VARCHAR(10) DEFAULT ''"

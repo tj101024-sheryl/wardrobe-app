@@ -59,6 +59,7 @@ export type Item = {
   size: string;
   shade: string;
   price: string;
+  length_cm: number | null;
   wear_count: number;
   last_worn_on: string;
   tags: string[];

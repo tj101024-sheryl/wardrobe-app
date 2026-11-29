@@ -25,6 +25,14 @@ import {
 } from "../types";
 import { CategoryPicker, EfficacyPicker } from "../components/CategoryPickers";
 import { BrandPicker, ColorPicker } from "../components/ItemOptionPickers";
+import {
+  BodyProfile,
+  categoryForItem,
+  categoryMeta,
+  heightRangeForLength,
+  itemSuitability,
+  loadBodyProfile,
+} from "../size";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 function ChipRow({
@@ -63,7 +71,7 @@ function ChipRow({
   );
 }
 
-function Label({ children }: { children: string }) {
+function Label({ children }: { children: React.ReactNode }) {
   return <Text style={styles.label}>{children}</Text>;
 }
 
@@ -85,6 +93,8 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
   const [shade, setShade] = useState("");
   const [size, setSize] = useState("");
   const [price, setPrice] = useState("");
+  const [lengthCm, setLengthCm] = useState("");
+  const [bodyProfile, setBodyProfile] = useState<BodyProfile | null>(null);
   const [efficacy, setEfficacy] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -113,6 +123,7 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
       setShade(found.shade);
       setSize(found.size);
       setPrice(found.price);
+      setLengthCm(found.length_cm ? String(found.length_cm) : "");
       setEfficacy(parseEfficacy(found.efficacy));
     } catch (e: any) {
       setError(e.message);
@@ -124,6 +135,11 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
   useFocusEffect(
     useCallback(() => {
       load();
+      void loadBodyProfile()
+        .then(setBodyProfile)
+        .catch(() => {
+          // 尚未設定身形時不影響單品編輯
+        });
     }, [load])
   );
 
@@ -148,6 +164,7 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
         shade: hasClothingFields(item.item_type) ? "" : shade,
         size,
         price,
+        length_cm: lengthCm ? Number(lengthCm) : null,
       });
       Alert.alert("已更新");
       load();
@@ -192,6 +209,25 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
       </View>
     );
   }
+
+  const sizeCategory = categoryForItem(item.category);
+  const lengthLabel = sizeCategory
+    ? categoryMeta(sizeCategory).lengthLabel
+    : "長度";
+  const suitability = itemSuitability(
+    lengthCm ? Number(lengthCm) : null,
+    sizeCategory,
+    bodyProfile
+  );
+  const genericHeightRange =
+    sizeCategory && lengthCm
+      ? heightRangeForLength(
+          Number(lengthCm),
+          sizeCategory,
+          bodyProfile?.size_system ?? "unisex",
+          bodyProfile?.fit_preference ?? "regular"
+        )
+      : null;
 
   return (
     <ScrollView
@@ -305,6 +341,51 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
           placeholderTextColor={colors.faint}
         />
 
+        {sizeCategory ? (
+          <>
+            <Label>平量{lengthLabel}（選填）</Label>
+            <TextInput
+              style={styles.input}
+              value={lengthCm}
+              onChangeText={setLengthCm}
+              placeholder="例如：62"
+              placeholderTextColor={colors.faint}
+              keyboardType="decimal-pad"
+            />
+            {suitability ? (
+              <View style={styles.fitHint}>
+                <Text style={styles.fitHintText}>
+                  你的{lengthLabel}偏好 {suitability.preference.min}–
+                  {suitability.preference.max}cm（
+                  {suitability.preference.source === "manual"
+                    ? "我的習慣"
+                    : "系統建議"}
+                  ）；這件 {Number(lengthCm)}cm →{" "}
+                  {suitability.status === "just"
+                    ? "剛好"
+                    : suitability.status === "short"
+                    ? `偏短 ${suitability.diff}cm`
+                    : `偏長 ${suitability.diff}cm`}
+                </Text>
+              </View>
+            ) : (
+              <Text style={styles.hint}>
+                {bodyProfile?.height_cm
+                  ? "填寫平量長度，就能比對你的身形。"
+                  : genericHeightRange
+                  ? `這件${lengthLabel} ${Number(lengthCm)}cm，約適合身高 ${genericHeightRange.min}–${genericHeightRange.max}cm；設定我的身形可看個人適合度。`
+                  : "填寫平量長度，就能看大約適合的身高範圍。"}
+              </Text>
+            )}
+            <TouchableOpacity
+              onPress={() => router.push("/size-guide")}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.guideLink}>查看尺寸指南 ›</Text>
+            </TouchableOpacity>
+          </>
+        ) : null}
+
         <Label>價錢</Label>
         <TextInput
           style={styles.input}
@@ -411,6 +492,21 @@ const styles = themedStyles((colors) => StyleSheet.create({
   readonlyPillText: { fontSize: 14, color: colors.text, fontWeight: "600" },
   wearRow: { flexDirection: "row", alignItems: "center" },
   wearCount: { fontSize: 15, color: colors.text, fontWeight: "700" },
+  fitHint: {
+    marginTop: 8,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  fitHintText: { fontSize: 11, lineHeight: 17, color: colors.text },
+  hint: { fontSize: 10, color: colors.faint, marginTop: 7 },
+  guideLink: {
+    fontSize: 10,
+    fontWeight: "700",
+    color: colors.sub,
+    marginTop: 8,
+  },
   chipRow: {
     flexDirection: "row",
     flexWrap: "wrap",

@@ -37,6 +37,7 @@ import {
 import { CategoryPicker, EfficacyPicker } from "../components/CategoryPickers";
 import { COLOR_FAMILIES } from "../color";
 import { loadBrandOptions, saveBrandOptions } from "../brands";
+import { categoryForItem, categoryMeta } from "../size";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 function ChipRow({
@@ -79,7 +80,7 @@ function ChipRow({
   );
 }
 
-function SectionTitle({ children }: { children: string }) {
+function SectionTitle({ children }: { children: React.ReactNode }) {
   return <Text style={styles.sectionTitle}>{children}</Text>;
 }
 
@@ -99,6 +100,7 @@ export default function UploadScreen() {
   });
   const [category, setCategory] = useState("");
   const [color, setColor] = useState("");
+  const [lengthCm, setLengthCm] = useState("");
   const [colorFamily, setColorFamily] = useState("");
   const [colorOpen, setColorOpen] = useState(false);
   const [season, setSeason] = useState("");
@@ -170,6 +172,7 @@ export default function UploadScreen() {
 
   const activeColor =
     COLOR_FAMILIES.find((swatch) => swatch.key === colorFamily) ?? null;
+  const sizeCategory = categoryForItem(category);
 
   function chooseType(key: string) {
     setItemType(key);
@@ -224,6 +227,9 @@ export default function UploadScreen() {
       form.append("color", color);
       form.append("color_family", activeColor ? activeColor.key : "");
       form.append("color_hex", activeColor ? activeColor.hex : "");
+      if (lengthCm.trim()) {
+        form.append("length_cm", lengthCm.trim());
+      }
       form.append("season", hasClothingFields(itemType) ? season : "");
       form.append("occasion", occasion);
       form.append("weather", hasClothingFields(itemType) ? weather : "");
@@ -250,6 +256,7 @@ export default function UploadScreen() {
     setBrand("");
     setShade("");
     setColor("");
+    setLengthCm("");
     setSeason("");
     setOccasion("");
     setWeather("");
@@ -553,6 +560,22 @@ export default function UploadScreen() {
               onChange={setStyle}
               allowEmpty="不設"
             />
+
+            {sizeCategory ? (
+              <>
+                <SectionTitle>
+                  平量{categoryMeta(sizeCategory).lengthLabel}（選填，cm）
+                </SectionTitle>
+                <TextInput
+                  style={styles.input}
+                  value={lengthCm}
+                  onChangeText={setLengthCm}
+                  placeholder="例如：62"
+                  placeholderTextColor={colors.faint}
+                  keyboardType="decimal-pad"
+                />
+              </>
+            ) : null}
 
             {!hasClothingFields(itemType) ? (
               <>

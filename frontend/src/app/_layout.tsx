@@ -47,6 +47,7 @@ function RootLayoutInner() {
           <Stack.Screen name="outfits/calendar" options={{ title: "穿搭日曆" }} />
           <Stack.Screen name="outfits/pending" options={{ title: "待確認穿搭" }} />
           <Stack.Screen name="outfits/weather" options={{ title: "天氣穿搭" }} />
+          <Stack.Screen name="size-guide" options={{ title: "尺寸指南" }} />
           <Stack.Screen
             name="inspiration/[kind]"
             options={{ title: "靈感庫" }}
@@ -77,6 +78,7 @@ function RootLayoutInner() {
           <Stack.Screen name="settings/appearance" options={{ title: "外觀" }} />
           <Stack.Screen name="settings/privacy" options={{ title: "隱私" }} />
           <Stack.Screen name="settings/data" options={{ title: "資料與儲存" }} />
+          <Stack.Screen name="settings/body" options={{ title: "我的身形" }} />
           <Stack.Screen name="settings/about" options={{ title: "關於" }} />
         </Stack>
       </PhoneFrame>

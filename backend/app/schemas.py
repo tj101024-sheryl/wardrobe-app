@@ -135,6 +135,29 @@ class PreferencesUpdate(BaseModel):
     reduce_motion: bool | None = None
 
 
+class SizePreferenceModel(BaseModel):
+    mode: str = "auto"
+    preferred_length_cm: float | None = None
+    tolerance_cm: float = 3
+    preferred_size_label: str = ""
+
+
+class BodyProfileIn(BaseModel):
+    height_cm: int = 0
+    weight_kg: float | None = None
+    size_system: str = "unisex"
+    fit_preference: str = "regular"
+    body_shape: str = ""
+    measurements: dict = {}
+    sizes: dict[str, SizePreferenceModel] = {}
+
+
+class BodyProfileOut(BodyProfileIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    updated_at: datetime | None = None
+
+
 class ItemCreate(BaseModel):
     name: str = ""
     item_type: str = "clothes"
@@ -151,6 +174,7 @@ class ItemCreate(BaseModel):
     size: str = ""
     shade: str = ""
     price: str = ""
+    length_cm: float | None = None
     efficacy: str = ""
     tags: list[str] = []
     source_url: str | None = None
@@ -173,6 +197,7 @@ class ItemUpdate(BaseModel):
     size: str | None = None
     shade: str | None = None
     price: str | None = None
+    length_cm: float | None = None
     efficacy: str | None = None
     tags: list[str] | None = None
 
@@ -196,6 +221,7 @@ class ItemOut(BaseModel):
     size: str
     shade: str = ""
     price: str
+    length_cm: float | None = None
     efficacy: str = ""
     wear_count: int
     last_worn_on: str = ""

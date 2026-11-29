@@ -45,6 +45,11 @@ export default function SettingsHomeScreen() {
 
       <SettingsSection title="個人化">
         <SettingsRow
+          label="我的身形"
+          sub="身高、尺寸偏好與版型"
+          onPress={() => router.push("/settings/body")}
+        />
+        <SettingsRow
           label="外觀"
           sub="深色模式與主題色"
           onPress={() => router.push("/settings/appearance")}

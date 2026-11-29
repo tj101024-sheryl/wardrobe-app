@@ -79,6 +79,28 @@ class UserPreference(Base):
     )
 
 
+class BodyProfile(Base):
+    __tablename__ = "body_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"), unique=True, index=True
+    )
+    height_cm: Mapped[int] = mapped_column(Integer, default=0)
+    weight_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    size_system: Mapped[str] = mapped_column(String(20), default="unisex")
+    fit_preference: Mapped[str] = mapped_column(
+        String(20), default="regular"
+    )
+    body_shape: Mapped[str] = mapped_column(String(20), default="")
+    measurements: Mapped[dict] = mapped_column(JSON, default=dict)
+    sizes: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow
+    )
+
+
 class Item(Base):
     __tablename__ = "items"
 
@@ -99,6 +121,7 @@ class Item(Base):
     size: Mapped[str] = mapped_column(String(50), default="")
     shade: Mapped[str] = mapped_column(String(50), default="")
     price: Mapped[str] = mapped_column(String(50), default="")
+    length_cm: Mapped[float | None] = mapped_column(Float, nullable=True)
     efficacy: Mapped[str] = mapped_column(String(200), default="")
     wear_count: Mapped[int] = mapped_column(Integer, default=0)
     last_worn_on: Mapped[str] = mapped_column(String(10), default="")

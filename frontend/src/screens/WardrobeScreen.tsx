@@ -250,17 +250,26 @@ export default function WardrobeScreen() {
               {items.length} 件 · 隨手記錄每一天
             </Text>
           </View>
-          <TouchableOpacity
-            style={[styles.manageBtn, manage && styles.manageBtnActive]}
-            onPress={() => setManage((m) => !m)}
-            activeOpacity={0.8}
-          >
-            <Text
-              style={[styles.manageText, manage && styles.manageTextActive]}
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.guideBtn}
+              onPress={() => router.push("/size-guide")}
+              activeOpacity={0.8}
             >
-              {manage ? "完成" : "管理模式"}
-            </Text>
-          </TouchableOpacity>
+              <Text style={styles.guideText}>尺寸指南</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.manageBtn, manage && styles.manageBtnActive]}
+              onPress={() => setManage((m) => !m)}
+              activeOpacity={0.8}
+            >
+              <Text
+                style={[styles.manageText, manage && styles.manageTextActive]}
+              >
+                {manage ? "完成" : "管理模式"}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
@@ -920,6 +929,16 @@ const styles = themedStyles((colors) => StyleSheet.create({
   },
   greeting: { ...type.display, color: colors.text },
   sub: { ...type.caption, color: colors.sub, marginTop: 4 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 7 },
+  guideBtn: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    borderRadius: radius.full,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  guideText: { fontSize: 11, fontWeight: "700", color: colors.sub },
   manageBtn: {
     borderWidth: 1,
     borderColor: colors.border,

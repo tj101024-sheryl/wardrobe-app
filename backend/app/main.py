@@ -14,6 +14,7 @@ from .routers import (
     items,
     outfits,
     preferences,
+    profile,
     scrape,
     uploads,
     users,
@@ -46,6 +47,7 @@ app.include_router(items.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
 app.include_router(outfits.router, prefix="/api")
 app.include_router(preferences.router, prefix="/api")
+app.include_router(profile.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
 app.include_router(uploads.router, prefix="/api")
 app.include_router(explore.router, prefix="/api")
