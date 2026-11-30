@@ -343,7 +343,8 @@ export default function FeedScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setLoading(true);
+      // 回到動態頁時只做背景更新，避免每次都閃出轉圈圈。
+      // 首次載入由初始的 loading=true 負責；切換篩選則由 resetList 設定。
       void loadFirst();
       void loadSaved();
     }, [loadFirst, loadSaved])
