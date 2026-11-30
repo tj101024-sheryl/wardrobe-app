@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Modal,
@@ -20,12 +20,14 @@ type BrandPickerProps = {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  showInput?: boolean;
 };
 
 export function BrandPicker({
   value,
   onChange,
   placeholder = "品牌，例如：UNIQLO",
+  showInput = true,
 }: BrandPickerProps) {
   const [options, setOptions] = useState<string[]>([...BRAND_SUGGESTIONS]);
   const [editing, setEditing] = useState(false);
@@ -73,16 +75,31 @@ export function BrandPicker({
     ]);
   }
 
+  const displayOptions = useMemo(() => {
+    const current = value.trim();
+    if (
+      current &&
+      !options.some(
+        (option) => option.toUpperCase() === current.toUpperCase()
+      )
+    ) {
+      return [current, ...options];
+    }
+    return options;
+  }, [options, value]);
+
   return (
     <>
-      <TextInput
-        style={styles.input}
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder}
-        placeholderTextColor={colors.faint}
-        autoCapitalize="characters"
-      />
+      {showInput ? (
+        <TextInput
+          style={styles.input}
+          value={value}
+          onChangeText={onChange}
+          placeholder={placeholder}
+          placeholderTextColor={colors.faint}
+          autoCapitalize="characters"
+        />
+      ) : null}
       <View style={styles.brandHead}>
         <Text style={styles.fieldLabel}>品牌選項</Text>
         <TouchableOpacity
@@ -93,7 +110,7 @@ export function BrandPicker({
         </TouchableOpacity>
       </View>
       <View style={styles.brandChips}>
-        {options.map((option) => {
+        {displayOptions.map((option) => {
           const active = value.trim().toUpperCase() === option.toUpperCase();
           return (
             <TouchableOpacity

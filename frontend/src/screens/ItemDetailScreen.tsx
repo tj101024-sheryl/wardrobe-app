@@ -312,11 +312,10 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
           </Text>
         </View>
 
-        <Label>品牌</Label>
         <BrandPicker
           value={brand}
           onChange={setBrand}
-          placeholder="例如：Uniqlo"
+          showInput={false}
         />
 
         {!hasClothingFields(item.item_type) ? (

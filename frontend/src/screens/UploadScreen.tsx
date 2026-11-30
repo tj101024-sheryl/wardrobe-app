@@ -332,14 +332,6 @@ export default function UploadScreen() {
           placeholder="名稱，例如：白色棉T"
           placeholderTextColor={colors.faint}
         />
-        <TextInput
-          style={styles.input}
-          value={brand}
-          onChangeText={setBrand}
-          placeholder="品牌，例如：UNIQLO"
-          placeholderTextColor={colors.faint}
-          autoCapitalize="characters"
-        />
         <View style={styles.brandHead}>
           <Text style={styles.fieldLabel}>品牌選項</Text>
           <TouchableOpacity
@@ -763,7 +755,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 2,
+    marginTop: 12,
     marginBottom: 6,
   },
   fieldLabel: { fontSize: 12, fontWeight: "700", color: colors.sub },
