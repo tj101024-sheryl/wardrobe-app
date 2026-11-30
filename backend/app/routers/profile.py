@@ -3,8 +3,15 @@ from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import BodyProfile, User
-from ..schemas import BodyProfileIn, BodyProfileOut
+from ..models import BodyProfile, ThermalProfile, User, WearSample
+from ..schemas import (
+    BodyProfileIn,
+    BodyProfileOut,
+    ThermalProfileIn,
+    ThermalProfileOut,
+    ThermalSampleOut,
+)
+from ..services.thermal import combined_offset, learned_offset
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 
@@ -114,3 +121,96 @@ def save_body_profile(
     db.commit()
     db.refresh(row)
     return BodyProfileOut.model_validate(row)
+
+
+THERMAL_PRESETS = {
+    "very_cold",
+    "cold",
+    "normal",
+    "hot",
+    "very_hot",
+    "custom",
+}
+
+
+def _clean_thermal(data: ThermalProfileIn) -> dict:
+    offset = float(data.offset_c or 0)
+    offset = round(min(8.0, max(-8.0, offset)), 1)
+    return {
+        "offset_c": offset,
+        "preset": data.preset if data.preset in THERMAL_PRESETS else "custom",
+        "enabled": bool(data.enabled),
+        "learn_from_history": bool(data.learn_from_history),
+        "calibration": data.calibration or {},
+    }
+
+
+def _thermal_out(db: Session, user: User, row: ThermalProfile | None) -> ThermalProfileOut:
+    sample_rows = (
+        db.query(WearSample)
+        .filter(WearSample.user_id == user.id)
+        .order_by(WearSample.date.desc(), WearSample.id.desc())
+        .limit(60)
+        .all()
+    )
+    sample_count = (
+        db.query(WearSample).filter(WearSample.user_id == user.id).count()
+    )
+    learned = learned_offset(sample_rows)
+    manual = float(row.offset_c or 0) if row else 0.0
+    enabled = bool(row.enabled) if row else True
+    learn_enabled = bool(row.learn_from_history) if row else True
+    effective = combined_offset(
+        manual, learned, learn_enabled, sample_count
+    )
+    return ThermalProfileOut(
+        offset_c=manual,
+        preset=row.preset if row else "normal",
+        enabled=enabled,
+        learn_from_history=learn_enabled,
+        calibration=(row.calibration if row else {}) or {},
+        learned_offset_c=learned,
+        effective_offset_c=effective,
+        sample_count=sample_count,
+        minimum_samples=3,
+        samples=[
+            ThermalSampleOut.model_validate(sample)
+            for sample in sample_rows[:8]
+        ],
+        updated_at=row.updated_at if row else None,
+    )
+
+
+@router.get("/thermal", response_model=ThermalProfileOut)
+def get_thermal_profile(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    row = (
+        db.query(ThermalProfile)
+        .filter(ThermalProfile.user_id == user.id)
+        .first()
+    )
+    return _thermal_out(db, user, row)
+
+
+@router.put("/thermal", response_model=ThermalProfileOut)
+def save_thermal_profile(
+    data: ThermalProfileIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    cleaned = _clean_thermal(data)
+    row = (
+        db.query(ThermalProfile)
+        .filter(ThermalProfile.user_id == user.id)
+        .first()
+    )
+    if not row:
+        row = ThermalProfile(user_id=user.id)
+        db.add(row)
+    for field, value in cleaned.items():
+        setattr(row, field, value)
+    db.commit()
+    db.refresh(row)
+    return _thermal_out(db, user, row)

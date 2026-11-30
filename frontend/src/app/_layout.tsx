@@ -79,6 +79,7 @@ function RootLayoutInner() {
           <Stack.Screen name="settings/privacy" options={{ title: "隱私" }} />
           <Stack.Screen name="settings/data" options={{ title: "資料與儲存" }} />
           <Stack.Screen name="settings/body" options={{ title: "我的身形" }} />
+          <Stack.Screen name="settings/thermal" options={{ title: "體感溫度" }} />
           <Stack.Screen name="settings/about" options={{ title: "關於" }} />
         </Stack>
       </PhoneFrame>

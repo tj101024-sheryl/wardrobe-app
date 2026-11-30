@@ -24,6 +24,7 @@ import {
 import { ItemThumb } from "../components/ItemThumb";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
 import { WEEKDAY_LABELS, ymd, weekdayIndex } from "../date";
+import { thermalBand } from "../thermal";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 const GROUP_LABELS: { key: keyof WeatherGroups; label: string }[] = [
@@ -236,6 +237,10 @@ export default function WeatherOutfitScreen() {
         ? {
             city: weather.location.name,
             temp_c: weather.current.temp_c,
+            feels_like_c: weather.current.feels_like_c,
+            effective_temp_c: weather.current.effective_temp_c ?? null,
+            thermal_offset_c: weather.current.thermal_offset_c ?? null,
+            thermal_base_c: weather.current.thermal_base_c ?? null,
             text: weather.current.text,
             rain_prob: weather.current.rain_prob,
             code: weather.current.code,
@@ -380,6 +385,30 @@ export default function WeatherOutfitScreen() {
               <Text style={styles.heroBtnText}>手動天氣</Text>
             </TouchableOpacity>
           </View>
+
+          {weather.current.effective_temp_c != null ? (
+            <TouchableOpacity
+              style={styles.thermalRow}
+              onPress={() => router.push("/settings/thermal")}
+              activeOpacity={0.8}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={styles.thermalTitle}>
+                  你的體感 {Math.round(weather.current.effective_temp_c)}° ·{" "}
+                  {thermalBand(weather.current.effective_temp_c)}
+                </Text>
+                <Text style={styles.thermalSub}>
+                  實際 {Math.round(weather.current.temp_c)}° · 體感偏移{" "}
+                  {weather.current.thermal_offset_c
+                    ? `${
+                        weather.current.thermal_offset_c > 0 ? "+" : ""
+                      }${weather.current.thermal_offset_c}°C`
+                    : "±0°C"}
+                </Text>
+              </View>
+              <Text style={styles.thermalLink}>調整 ›</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       ) : null}
 
@@ -675,6 +704,18 @@ const styles = themedStyles((colors) => StyleSheet.create({
     paddingVertical: 6,
   },
   heroBtnText: { fontSize: 10, color: colors.sub, fontWeight: "600" },
+  thermalRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  thermalTitle: { fontSize: 12, fontWeight: "800", color: colors.text },
+  thermalSub: { fontSize: 9.5, color: colors.sub, marginTop: 3 },
+  thermalLink: { fontSize: 10, fontWeight: "700", color: colors.text },
   cityCard: {
     marginTop: 12,
     backgroundColor: colors.card,

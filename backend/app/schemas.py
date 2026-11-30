@@ -135,6 +135,40 @@ class PreferencesUpdate(BaseModel):
     reduce_motion: bool | None = None
 
 
+class ThermalSampleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    date: str
+    temp_c: float
+    feels_like_c: float
+    rain_prob: int
+    weather_text: str
+    warmth_level: float
+    implied_offset_c: float
+    item_count: int
+    created_at: datetime
+
+
+class ThermalProfileIn(BaseModel):
+    offset_c: float = 0
+    preset: str = "normal"
+    enabled: bool = True
+    learn_from_history: bool = True
+    calibration: dict = {}
+
+
+class ThermalProfileOut(ThermalProfileIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    learned_offset_c: float = 0
+    effective_offset_c: float = 0
+    sample_count: int = 0
+    minimum_samples: int = 3
+    samples: list[ThermalSampleOut] = Field(default_factory=list)
+    updated_at: datetime | None = None
+
+
 class SizePreferenceModel(BaseModel):
     mode: str = "auto"
     preferred_length_cm: float | None = None
@@ -427,6 +461,9 @@ class WeatherLocationOut(BaseModel):
 class WeatherCurrentOut(BaseModel):
     temp_c: float
     feels_like_c: float
+    effective_temp_c: float | None = None
+    thermal_offset_c: float | None = None
+    thermal_base_c: float | None = None
     rain_mm: float
     rain_prob: int
     wind_kph: float

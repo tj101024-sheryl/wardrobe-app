@@ -317,6 +317,20 @@ def _migrate():
             "ON likes(user_id, outfit_id)"
         )
 
+        tcols = {
+            row[1]
+            for row in cur.execute("PRAGMA table_info(thermal_profiles)")
+        }
+        if tcols and "learn_from_history" not in tcols:
+            cur.execute(
+                "ALTER TABLE thermal_profiles "
+                "ADD COLUMN learn_from_history BOOLEAN DEFAULT 1"
+            )
+            cur.execute(
+                "UPDATE thermal_profiles SET learn_from_history=1 "
+                "WHERE learn_from_history IS NULL"
+            )
+
         # 舊資料搬移：衣服下的鞋子/包包/配件 → 配件大分類（重複執行無害）
         cur.execute(
             "UPDATE items SET item_type='accessories' "

@@ -1,6 +1,7 @@
 import random
 
 from ..models import Item
+from .thermal import effective_temp
 
 TOP_KEYS = {"top", "tee", "hoodie", "activewear-top", "sleepwear"}
 BOTTOM_KEYS = {
@@ -113,7 +114,7 @@ def suitable(item: Item, weather: dict) -> bool:
     if not slot:
         return False
     current = weather.get("current") or {}
-    temp = float(current.get("temp_c") or 0)
+    temp = effective_temp(weather)
     rain = int(current.get("rain_prob") or 0)
     season = item.season or ""
     tag = item.weather or ""
@@ -135,7 +136,7 @@ def suitable(item: Item, weather: dict) -> bool:
 
 def _score(item: Item, weather: dict, occasion: str | None = None) -> float:
     current = weather.get("current") or {}
-    temp = float(current.get("temp_c") or 0)
+    temp = effective_temp(weather)
     rain = int(current.get("rain_prob") or 0)
     season = item.season or ""
     tag = item.weather or ""
@@ -258,7 +259,7 @@ def auto_compose(
     locked_item_ids: list[int] | None = None,
 ) -> list[dict]:
     current = weather.get("current") or {}
-    temp = float(current.get("temp_c") or 0)
+    temp = effective_temp(weather)
     rain = int(current.get("rain_prob") or 0)
     text = current.get("text") or ""
     all_candidates = _sorted_candidates(items, weather, None)
@@ -272,6 +273,12 @@ def auto_compose(
         used: set[int] = {item.id for item in locked}
         chosen: list[Item] = list(locked)
         reasons = [f"{round(temp)}°C {text}，{_band(temp)}天氣"]
+        offset = float(current.get("thermal_offset_c") or 0)
+        base = current.get("thermal_base_c")
+        if abs(offset) >= 0.1 and base is not None:
+            reasons.append(
+                f"實際體感 {round(float(base))}°C，依你的偏好以 {round(temp)}°C 挑選"
+            )
 
         candidates = _sorted_candidates(items, weather, occasion)
         by_slot: dict[str, list[Item]] = {}

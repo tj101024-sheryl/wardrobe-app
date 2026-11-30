@@ -21,6 +21,7 @@ expo.log
 frontend/expo*.log
 npm-debug.log*
 backend/uvicorn*.log
+logs/
 
 # OS
 .DS_Store

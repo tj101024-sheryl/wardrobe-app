@@ -79,6 +79,63 @@ class UserPreference(Base):
     )
 
 
+class ThermalProfile(Base):
+    __tablename__ = "thermal_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"), unique=True, index=True
+    )
+    offset_c: Mapped[float] = mapped_column(Float, default=0)
+    preset: Mapped[str] = mapped_column(String(20), default="normal")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    learn_from_history: Mapped[bool] = mapped_column(Boolean, default=True)
+    calibration: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow
+    )
+
+
+class WeatherSnapshot(Base):
+    __tablename__ = "weather_snapshots"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"), unique=True, index=True
+    )
+    date: Mapped[str] = mapped_column(String(10), default="")
+    lat: Mapped[float] = mapped_column(Float, default=0)
+    lon: Mapped[float] = mapped_column(Float, default=0)
+    city: Mapped[str] = mapped_column(String(100), default="")
+    weather: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow
+    )
+
+
+class WearSample(Base):
+    __tablename__ = "wear_samples"
+    __table_args__ = (
+        UniqueConstraint("outfit_id", name="uq_wear_sample_outfit"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    outfit_id: Mapped[int] = mapped_column(
+        ForeignKey("outfits.id"), index=True
+    )
+    date: Mapped[str] = mapped_column(String(10), default="")
+    temp_c: Mapped[float] = mapped_column(Float, default=0)
+    feels_like_c: Mapped[float] = mapped_column(Float, default=0)
+    rain_prob: Mapped[int] = mapped_column(Integer, default=0)
+    weather_text: Mapped[str] = mapped_column(String(50), default="")
+    warmth_level: Mapped[float] = mapped_column(Float, default=0)
+    implied_offset_c: Mapped[float] = mapped_column(Float, default=0)
+    item_count: Mapped[int] = mapped_column(Integer, default=0)
+    weather: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class BodyProfile(Base):
     __tablename__ = "body_profiles"
 

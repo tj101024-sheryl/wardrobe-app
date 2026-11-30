@@ -18,22 +18,27 @@
 `start.bat` 會自動：
 
 1. 偵測目前正在上網的網路卡 IP（避免同時有 Wi-Fi／校園網路／熱點時抓錯）。
-2. 用同一個 IP 啟動後端與 Expo：
+2. 如果偵測到手機連著電腦熱點，會自動改用 `192.168.137.1`。
+3. 用同一個 IP 啟動後端與 Expo：
    - 後端：`http://<IP>:8000`
    - Expo：`http://<IP>:8081`
    - Expo Go：`exp://<IP>:8081`
-3. 關掉這個專案上次留下的舊 Metro／後端，避免 QR 還指向上一個網路的 IP。
+4. 關掉這個專案上次留下的舊 Metro／後端，避免 QR 還指向上一個網路的 IP。
+5. **預設在背景執行**，所以啟動後可以直接關掉命令列視窗，伺服器不會停。
 
-手機和電腦要在同一個 Wi-Fi。常用參數：
+手機和電腦要在同一個網路（同一個 Wi-Fi，或手機連電腦熱點）。常用參數：
 
 ```bat
-start.bat                  :: 自動偵測 Wi-Fi／有線網路
-start.bat -Hotspot         :: 手機連這台電腦的 Windows 行動熱點
+start.bat                  :: 背景啟動，可關閉命令列
+start.bat -Visible         :: 開啟視窗與 QR（視窗要保留）
+start.bat -Hotspot         :: 強制使用電腦熱點 IP
 start.bat -Ip 192.168.1.111 :: 手動指定電腦 IP
 start.bat -DetectOnly      :: 只顯示目前偵測到的 IP，不啟動
 start.bat -Clear           :: 清除 Metro 快取後啟動
+stop.bat                   :: 停止背景的 Metro／後端
 ```
 
+> 背景模式沒有 QR，請在 Expo Go 選「輸入 URL」貼上 `exp://<IP>:8081`。
 > 如果手機連不上，先以管理員執行一次 `fix-firewall.bat`，放行 8081／8000。
 > 校園或公共 Wi-Fi 有時會隔離裝置，這時改用電腦的「行動熱點」再跑 `start.bat -Hotspot` 最穩。
 > Expo Go 必須支援目前的 SDK 58；若顯示版本不相容，請先更新商店中的 Expo Go。

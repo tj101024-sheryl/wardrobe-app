@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from calendar import monthrange
+import asyncio
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -18,7 +19,10 @@ from ..models import (
     OutfitItem,
     OutfitProduct,
     User,
+    ThermalProfile,
     WearLog,
+    WearSample,
+    WeatherSnapshot,
 )
 from ..schemas import (
     AutoComposeIn,
@@ -40,6 +44,13 @@ from ..schemas import (
     WeatherRecommendOut,
 )
 from ..services.recommend import auto_compose, recommendation_groups
+from ..services.thermal import (
+    apply_thermal,
+    combined_offset,
+    implied_offset,
+    learned_offset,
+    outfit_warmth,
+)
 from ..services.share_image import generate_share_image, share_text
 from ..services.social import can_view_makeup, can_view_outfit
 from ..services.weather import fetch_weather, manual_weather
@@ -394,6 +405,12 @@ def create_outfit(
     db.flush()
     _sync_items(db, user, outfit, data.items)
     _sync_products(db, user, outfit, data.product_ids)
+    _record_wear_sample(
+        db,
+        user,
+        outfit,
+        _weather_for_sample(db, user, day, data.weather or {}),
+    )
     db.commit()
     return _to_out(_owned(db, user, outfit.id), user)
 
@@ -407,6 +424,143 @@ def _candidate_items(db: Session, user: User) -> list[Item]:
         )
         .all()
     )
+
+
+def _apply_user_thermal(db: Session, user: User, weather: dict) -> dict:
+    offset, enabled = _thermal_values(db, user)
+    return apply_thermal(weather, offset, enabled)
+
+
+def _thermal_values(db: Session, user: User) -> tuple[float, bool]:
+    row = (
+        db.query(ThermalProfile)
+        .filter(ThermalProfile.user_id == user.id)
+        .first()
+    )
+    samples = (
+        db.query(WearSample)
+        .filter(WearSample.user_id == user.id)
+        .order_by(WearSample.date.desc(), WearSample.id.desc())
+        .limit(60)
+        .all()
+    )
+    sample_count = (
+        db.query(WearSample).filter(WearSample.user_id == user.id).count()
+    )
+    learned = learned_offset(samples)
+    manual = float(row.offset_c or 0) if row else 0.0
+    enabled = bool(row.enabled) if row else True
+    learn_enabled = bool(row.learn_from_history) if row else True
+    effective = combined_offset(manual, learned, learn_enabled, sample_count)
+    return effective, enabled
+
+
+def _save_weather_snapshot(
+    db: Session,
+    user: User,
+    weather: dict,
+    lat: float,
+    lon: float,
+    city: str | None,
+) -> None:
+    row = (
+        db.query(WeatherSnapshot)
+        .filter(WeatherSnapshot.user_id == user.id)
+        .first()
+    )
+    if not row:
+        row = WeatherSnapshot(user_id=user.id)
+        db.add(row)
+    row.date = _today()
+    row.lat = float(lat or 0)
+    row.lon = float(lon or 0)
+    row.city = (
+        city
+        or ((weather.get("location") or {}).get("name"))
+        or "目前位置"
+    )
+    row.weather = weather
+    db.commit()
+
+
+def _weather_for_sample(
+    db: Session,
+    user: User,
+    day: str,
+    data_weather: dict | None,
+) -> dict | None:
+    if data_weather:
+        current = data_weather.get("current") or data_weather
+        if current.get("temp_c") is not None or current.get("feels_like_c") is not None:
+            return data_weather
+    snapshot = (
+        db.query(WeatherSnapshot)
+        .filter(WeatherSnapshot.user_id == user.id)
+        .first()
+    )
+    if snapshot and snapshot.date == day and snapshot.weather:
+        return snapshot.weather
+    # 已經看過一次天氣、有位置時，記錄「今天」的穿搭會自動抓目前天氣。
+    if day == _today() and snapshot and (snapshot.lat or snapshot.lon):
+        try:
+            weather = asyncio.run(
+                fetch_weather(snapshot.lat, snapshot.lon, snapshot.city)
+            )
+            snapshot.date = day
+            snapshot.weather = weather
+            db.flush()
+            return weather
+        except Exception:
+            return None
+    return None
+
+
+def _record_wear_sample(
+    db: Session,
+    user: User,
+    outfit: Outfit,
+    weather: dict | None,
+) -> None:
+    if not weather:
+        return
+    current = weather.get("current") or weather
+    feels = current.get("feels_like_c")
+    if feels is None:
+        feels = current.get("temp_c")
+    try:
+        feels_like = float(feels or 0)
+        temp = float(current.get("temp_c") or feels_like)
+    except (TypeError, ValueError):
+        return
+    rows = (
+        db.query(OutfitItem)
+        .options(joinedload(OutfitItem.item))
+        .filter(OutfitItem.outfit_id == outfit.id)
+        .all()
+    )
+    items = [row.item for row in rows if row.item]
+    warmth = outfit_warmth(items)
+    sample = (
+        db.query(WearSample)
+        .filter(WearSample.outfit_id == outfit.id)
+        .first()
+    )
+    if warmth is None:
+        if sample:
+            db.delete(sample)
+        return
+    if not sample:
+        sample = WearSample(user_id=user.id, outfit_id=outfit.id)
+        db.add(sample)
+    sample.date = outfit.date
+    sample.temp_c = temp
+    sample.feels_like_c = feels_like
+    sample.rain_prob = int(current.get("rain_prob") or 0)
+    sample.weather_text = str(current.get("text") or "")
+    sample.warmth_level = warmth
+    sample.implied_offset_c = implied_offset(feels_like, warmth)
+    sample.item_count = len(items)
+    sample.weather = weather
 
 
 @router.get("/recommendations", response_model=WeatherRecommendOut)
@@ -430,6 +584,8 @@ async def weather_recommendations(
         )
     else:
         weather = await fetch_weather(lat, lon, city)
+    _save_weather_snapshot(db, user, weather, lat, lon, city)
+    weather = _apply_user_thermal(db, user, weather)
     groups = recommendation_groups(_candidate_items(db, user), weather)
     return WeatherRecommendOut(
         weather=WeatherOut.model_validate(weather),
@@ -457,6 +613,10 @@ async def weather_auto_compose(
         )
     else:
         weather = await fetch_weather(data.lat, data.lon, data.city)
+    _save_weather_snapshot(
+        db, user, weather, data.lat, data.lon, data.city
+    )
+    weather = _apply_user_thermal(db, user, weather)
     outfits = auto_compose(
         _candidate_items(db, user),
         weather,
@@ -656,6 +816,17 @@ def update_outfit(
         _sync_items(db, user, outfit, data.items or [])
     if product_ids is not None:
         _sync_products(db, user, outfit, data.product_ids or [])
+    _record_wear_sample(
+        db,
+        user,
+        outfit,
+        _weather_for_sample(
+            db,
+            user,
+            outfit.date,
+            data.weather if "weather" in payload else None,
+        ),
+    )
     db.commit()
     return _to_out(_owned(db, user, outfit.id), user)
 
@@ -671,6 +842,9 @@ def delete_outfit(
     _delete_photo(outfit.makeup_photo_path)
     db.query(WearLog).filter(WearLog.outfit_id == outfit.id).update(
         {"outfit_id": None}, synchronize_session=False
+    )
+    db.query(WearSample).filter(WearSample.outfit_id == outfit.id).delete(
+        synchronize_session=False
     )
     db.query(InspirationItem).filter(
         InspirationItem.feed_post_id == outfit.id,

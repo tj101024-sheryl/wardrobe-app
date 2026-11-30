@@ -50,6 +50,11 @@ export default function SettingsHomeScreen() {
           onPress={() => router.push("/settings/body")}
         />
         <SettingsRow
+          label="體感溫度"
+          sub="怕冷／怕熱與天氣推薦偏移"
+          onPress={() => router.push("/settings/thermal")}
+        />
+        <SettingsRow
           label="外觀"
           sub="深色模式與主題色"
           onPress={() => router.push("/settings/appearance")}

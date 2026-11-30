@@ -4,7 +4,8 @@ param(
   [switch]$Hotspot,
   [switch]$DetectOnly,
   [switch]$Clear,
-  [switch]$OpenWeb
+  [switch]$OpenWeb,
+  [switch]$Visible
 )
 
 $ErrorActionPreference = "Stop"
@@ -41,12 +42,29 @@ function Get-IPv4Candidates {
       Sort-Object { [int]$_.RouteMetric + [int]$_.InterfaceMetric } |
       Select-Object -First 1
     $metric = if ($route) { [int]$route.RouteMetric + [int]$route.InterfaceMetric } else { 99999 }
+    $hasClients = $false
+    if ($addr.IPAddress -eq "192.168.137.1") {
+      $neighbors = @(Get-NetNeighbor -InterfaceIndex $cfg.InterfaceIndex `
+        -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object {
+          $_.IPAddress -and
+          $_.IPAddress -ne $addr.IPAddress -and
+          $_.IPAddress -ne "255.255.255.255" -and
+          $_.IPAddress -notlike "224.*" -and
+          $_.IPAddress -notlike "239.*" -and
+          $_.State -ne "Unreachable" -and
+          $_.LinkLayerAddress -and
+          $_.LinkLayerAddress -notmatch '^FF-FF'
+        })
+      $hasClients = $neighbors.Count -gt 0
+    }
 
     $items += [pscustomobject]@{
       Alias     = $alias
       IP        = $addr.IPAddress
       Gateway   = $gateway
       Metric    = $metric
+      HasClients = $hasClients
       IsWifi    = [bool]($alias -match 'Wi-?Fi|Wireless|WLAN|無線')
       IsHotspot = [bool]($addr.IPAddress -eq "192.168.137.1" -or $alias -match 'Local Area Connection')
       IsVpn     = [bool]($alias -match 'VPN|TAP|WireGuard|Tailscale|ZeroTier|OpenVPN')
@@ -107,6 +125,7 @@ if ($Ip) {
       IP = $Ip
       Gateway = $null
       Metric = 0
+      HasClients = $false
       IsWifi = $false
       IsHotspot = $false
       IsVpn = $false
@@ -121,6 +140,15 @@ if ($Ip) {
     }
   }
 
+  if (-not $chosen) {
+    # 手機連著電腦熱點時，熱點介面會看到一個已連線的裝置；優先使用它。
+    $chosen = $candidates |
+      Where-Object { $_.IsHotspot -and $_.HasClients } |
+      Select-Object -First 1
+    if ($chosen) {
+      Write-Host "Detected a device on the mobile hotspot; using hotspot IP." -ForegroundColor Green
+    }
+  }
   if (-not $chosen) {
     $chosen = $candidates |
       Where-Object { $_.IsWifi -and -not $_.IsVpn -and $_.Gateway -and (Test-PrivateIp $_.IP) } |
@@ -164,7 +192,7 @@ Write-Host "Using     : $($chosen.IP)  ($($chosen.Alias))" -ForegroundColor Gree
 Write-Host "Expo Go   : exp://$($chosen.IP):8081"
 Write-Host "Backend   : http://$($chosen.IP):8000"
 Write-Host ""
-Write-Host "Phone and PC must be on the SAME Wi-Fi."
+Write-Host "Phone and PC must be on the SAME network (Wi-Fi or PC hotspot)."
 if ($candidates | Where-Object { $_.IP -eq "192.168.137.1" }) {
   Write-Host "Using the PC mobile hotspot? run: start.bat -Hotspot"
 }
@@ -185,18 +213,44 @@ $env:REACT_NATIVE_PACKAGER_HOSTNAME = $chosen.IP
 $env:EXPO_PUBLIC_API_URL = "http://$($chosen.IP):8000"
 $env:EXPO_NO_TELEMETRY = "1"
 
-Write-Host "Starting backend on 0.0.0.0:8000 ..."
-Start-Process -FilePath "cmd.exe" `
-  -ArgumentList @("/k", "title wardrobe-backend & python -m uvicorn app.main:app --host 0.0.0.0 --port 8000") `
-  -WorkingDirectory $backend
+$logDir = Join-Path $root "logs"
+if (-not (Test-Path $logDir)) {
+  New-Item -ItemType Directory -Path $logDir | Out-Null
+}
 
 $expoCmd = "npx expo start --port 8081 --host lan"
 if ($Clear) { $expoCmd += " --clear" }
 
-Write-Host "Starting Expo on 0.0.0.0:8081 with host $($chosen.IP) ..."
-Start-Process -FilePath "cmd.exe" `
-  -ArgumentList @("/k", "title wardrobe-expo & $expoCmd") `
-  -WorkingDirectory $frontend
+if ($Visible) {
+  Write-Host "Starting backend on 0.0.0.0:8000 ..."
+  Start-Process -FilePath "cmd.exe" `
+    -ArgumentList @("/k", "title wardrobe-backend & python -m uvicorn app.main:app --host 0.0.0.0 --port 8000") `
+    -WorkingDirectory $backend
+
+  Write-Host "Starting Expo on 0.0.0.0:8081 with host $($chosen.IP) ..."
+  Start-Process -FilePath "cmd.exe" `
+    -ArgumentList @("/k", "title wardrobe-expo & $expoCmd") `
+    -WorkingDirectory $frontend
+} else {
+  $python = (Get-Command python -ErrorAction SilentlyContinue).Source
+  if (-not $python) { throw "python was not found in PATH." }
+
+  Write-Host "Starting backend in the background on 0.0.0.0:8000 ..."
+  $backendProc = Start-Process -FilePath $python `
+    -ArgumentList @("-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000") `
+    -WorkingDirectory $backend `
+    -WindowStyle Hidden `
+    -PassThru
+  Set-Content -Path (Join-Path $logDir "backend.pid") -Value $backendProc.Id
+
+  Write-Host "Starting Expo in the background on 0.0.0.0:8081 with host $($chosen.IP) ..."
+  $expoProc = Start-Process -FilePath "cmd.exe" `
+    -ArgumentList @("/c", $expoCmd) `
+    -WorkingDirectory $frontend `
+    -WindowStyle Hidden `
+    -PassThru
+  Set-Content -Path (Join-Path $logDir "expo.pid") -Value $expoProc.Id
+}
 
 $metroReady = Wait-Port 8081 60
 $apiReady = [bool](Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue)
@@ -205,16 +259,23 @@ Write-Host ""
 if ($metroReady) {
   Write-Host "Metro is ready." -ForegroundColor Green
 } else {
-  Write-Warning "Metro did not open port 8081 within 60 seconds. Check the wardrobe-expo window."
+  Write-Warning "Metro did not open port 8081 within 60 seconds. Try start.bat -Visible."
 }
 if ($apiReady) {
   Write-Host "Backend is ready." -ForegroundColor Green
 } else {
-  Write-Warning "Backend is not listening on port 8000 yet. Check the wardrobe-backend window."
+  Write-Warning "Backend is not listening on port 8000 yet. Try start.bat -Visible."
 }
 
 Write-Host ""
-Write-Host "Scan the QR in the wardrobe-expo window, or open Expo Go and enter:"
+if ($Visible) {
+  Write-Host "Mode: visible - keep the wardrobe-expo and wardrobe-backend windows open." -ForegroundColor Yellow
+  Write-Host "Scan the QR in the wardrobe-expo window, or enter:"
+} else {
+  Write-Host "Mode: background - you can close this window; the servers keep running." -ForegroundColor Green
+  Write-Host "In Expo Go, choose 'Enter URL manually' and use:"
+  Write-Host "Stop: stop.bat"
+}
 Write-Host "  exp://$($chosen.IP):8081" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "If the phone still cannot connect, run fix-firewall.bat once (as administrator)."

@@ -292,6 +292,9 @@ export type ColorExplore = {
 export type WeatherCurrent = {
   temp_c: number;
   feels_like_c: number;
+  effective_temp_c?: number | null;
+  thermal_offset_c?: number | null;
+  thermal_base_c?: number | null;
   rain_mm: number;
   rain_prob: number;
   wind_kph: number;
