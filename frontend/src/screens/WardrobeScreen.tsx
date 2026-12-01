@@ -15,6 +15,7 @@ import {View,
   Image,
 } from "react-native";
 import { useFocusEffect, router } from "expo-router";
+import { BarChart3 } from "lucide-react-native";
 import { http } from "../api";
 import {
   ITEM_TYPES,
@@ -361,6 +362,14 @@ export default function WardrobeScreen() {
               </Text>
             </TouchableOpacity>
             <View style={styles.paneFilters}>
+              <TouchableOpacity
+                style={styles.insightBtn}
+                onPress={() => router.push("/insights")}
+                activeOpacity={0.8}
+                accessibilityLabel="衣櫃統計"
+              >
+                <BarChart3 size={15} color={colors.sub} strokeWidth={2} />
+              </TouchableOpacity>
               <TouchableOpacity
                 style={[
                   styles.filterBtn,
@@ -1025,6 +1034,16 @@ const styles = themedStyles((colors) => StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     maxWidth: 140,
+  },
+  insightBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    alignItems: "center",
+    justifyContent: "center",
   },
   filterBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   filterText: { fontSize: 11, fontWeight: "600", color: colors.sub },

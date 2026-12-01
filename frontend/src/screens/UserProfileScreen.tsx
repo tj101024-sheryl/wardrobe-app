@@ -247,6 +247,22 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
         {error ? <Text style={styles.inlineError}>{error}</Text> : null}
       </View>
 
+      {profile.is_me ? (
+        <TouchableOpacity
+          style={styles.insightCard}
+          onPress={() => router.push("/insights")}
+          activeOpacity={0.85}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.insightTitle}>我的回顧</Text>
+            <Text style={styles.insightSub}>
+              年度、季度與季節統計：顏色、品牌、類別與最常穿
+            </Text>
+          </View>
+          <Text style={styles.insightArrow}>›</Text>
+        </TouchableOpacity>
+      ) : null}
+
       <View style={styles.sectionHead}>
         <Text style={styles.sectionTitle}>穿搭</Text>
         <Text style={styles.sectionMeta}>{profile.outfits.length} 套</Text>
@@ -363,6 +379,23 @@ const styles = themedStyles((colors) => StyleSheet.create({
     paddingVertical: 7,
   },
   meChipText: { fontSize: 11, fontWeight: "600", color: colors.sub },
+  insightCard: {
+    marginHorizontal: 18,
+    marginTop: 12,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    ...shadow.soft,
+  },
+  insightTitle: { fontSize: 14, fontWeight: "800", color: colors.text },
+  insightSub: { fontSize: 10, color: colors.sub, marginTop: 3 },
+  insightArrow: { fontSize: 22, color: colors.faint },
   inlineError: { color: colors.danger, fontSize: 11, marginTop: 10 },
   sectionHead: {
     flexDirection: "row",

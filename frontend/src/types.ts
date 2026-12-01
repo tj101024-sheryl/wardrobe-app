@@ -252,6 +252,57 @@ export type OutfitToday = {
   pending: Outfit[];
 };
 
+export type InsightCount = {
+  key: string;
+  label: string;
+  count: number;
+  hex?: string | null;
+};
+
+export type InsightItem = {
+  item: Item;
+  count: number;
+  last_worn_on?: string;
+};
+
+export type InsightTimeline = {
+  month: string;
+  added: number;
+  worn: number;
+};
+
+export type InsightsData = {
+  period: { label: string; start: string; end: string };
+  overview: {
+    recorded_days: number;
+    items_added: number;
+    items_worn: number;
+    wear_events: number;
+    wear_days: number;
+    utilization: number;
+    top_item: InsightItem | null;
+    top_color: InsightCount | null;
+    top_brand: InsightCount | null;
+    top_added_group: InsightCount | null;
+    top_worn_group: InsightCount | null;
+    makeup_days: number;
+    owned_clothes: number;
+  };
+  added: Record<string, InsightCount[]>;
+  worn: Record<string, InsightCount[]>;
+  unfilled_brand_count: number;
+  top_items: InsightItem[];
+  never_worn: Item[];
+  makeup: {
+    top_products: InsightItem[];
+    by_group: InsightCount[];
+    by_brand: InsightCount[];
+    by_color: InsightCount[];
+    by_look: InsightCount[];
+  };
+  timeline: InsightTimeline[];
+};
+
 export type OutfitTab = "outfit" | "makeup";
 
 export type ColorPaletteEntry = {

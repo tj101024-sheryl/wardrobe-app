@@ -48,6 +48,7 @@ function RootLayoutInner() {
           <Stack.Screen name="outfits/pending" options={{ title: "待確認穿搭" }} />
           <Stack.Screen name="outfits/weather" options={{ title: "天氣穿搭" }} />
           <Stack.Screen name="size-guide" options={{ title: "尺寸指南" }} />
+          <Stack.Screen name="insights" options={{ headerShown: false }} />
           <Stack.Screen
             name="inspiration/[kind]"
             options={{ title: "靈感庫" }}

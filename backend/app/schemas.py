@@ -536,6 +536,24 @@ class AutoComposeOut(BaseModel):
     outfits: list[AutoOutfitOut]
 
 
+class InsightItemOut(BaseModel):
+    item: ItemOut
+    count: int
+    last_worn_on: str = ""
+
+
+class InsightsOut(BaseModel):
+    period: dict
+    overview: dict
+    unfilled_brand_count: int = 0
+    added: dict
+    worn: dict
+    top_items: list[InsightItemOut] = Field(default_factory=list)
+    never_worn: list[ItemOut] = Field(default_factory=list)
+    makeup: dict
+    timeline: list[dict] = Field(default_factory=list)
+
+
 class LikeOut(BaseModel):
     liked: bool
     like_count: int
