@@ -1,6 +1,9 @@
-import React, { useCallback, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  BackHandler,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -8,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { ChevronLeft, Settings } from "lucide-react-native";
+import { ChevronLeft, Settings, X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   InsightCategory,
@@ -100,11 +103,22 @@ function Bars({
   );
 }
 
-function TopItemRow({ row, size = 46 }: { row: InsightItem; size?: number }) {
+function TopItemRow({
+  row,
+  size = 46,
+  showCount = true,
+  onPress,
+}: {
+  row: InsightItem;
+  size?: number;
+  showCount?: boolean;
+  onPress?: () => void;
+}) {
+  const handlePress = onPress ?? (() => router.push(`/item/${row.item.id}`));
   return (
     <TouchableOpacity
       style={styles.itemRow}
-      onPress={() => router.push(`/item/${row.item.id}`)}
+      onPress={handlePress}
       activeOpacity={0.8}
     >
       <ItemThumb item={row.item} size={size} />
@@ -118,7 +132,7 @@ function TopItemRow({ row, size = 46 }: { row: InsightItem; size?: number }) {
           {row.item.category}
         </Text>
       </View>
-      <Text style={styles.itemCount}>×{row.count}</Text>
+      {showCount ? <Text style={styles.itemCount}>×{row.count}</Text> : null}
     </TouchableOpacity>
   );
 }
@@ -155,6 +169,7 @@ export default function InsightsScreen() {
   const [data, setData] = useState<InsightsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [unwornOpen, setUnwornOpen] = useState(false);
 
   const period = periodFor(year, category, selection);
   const periodKey = `${period.from}|${period.to}`;
@@ -194,6 +209,25 @@ export default function InsightsScreen() {
       router.replace("/(tabs)/profile");
     }
   }, []);
+
+  function switchCategory(next: InsightCategory) {
+    if (next === "season") {
+      const month = new Date().getMonth();
+      if ((month === 0 || month === 1) && year === currentYear) {
+        setYear(currentYear - 1);
+      }
+    }
+    setCategory(next);
+  }
+
+  useEffect(() => {
+    if (!unwornOpen || Platform.OS === "web") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      setUnwornOpen(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [unwornOpen]);
 
   const overview = data?.overview;
   const empty =
@@ -257,8 +291,11 @@ export default function InsightsScreen() {
                   styles.categoryTab,
                   active && styles.categoryTabActive,
                 ]}
-                onPress={() => setCategory(item.key)}
+                onPress={() => switchCategory(item.key)}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={item.label}
               >
                 <Text
                   style={[
@@ -279,6 +316,8 @@ export default function InsightsScreen() {
               style={styles.yearStep}
               onPress={() => setYear((value) => value - 1)}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="上一年"
             >
               <Text style={styles.yearArrow}>‹</Text>
             </TouchableOpacity>
@@ -293,6 +332,9 @@ export default function InsightsScreen() {
               }
               disabled={year >= currentYear}
               activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="下一年"
+              accessibilityState={{ disabled: year >= currentYear }}
             >
               <Text style={styles.yearArrow}>›</Text>
             </TouchableOpacity>
@@ -311,6 +353,9 @@ export default function InsightsScreen() {
                     setSelection((current) => ({ ...current, quarter }))
                   }
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`Q${quarter}`}
                 >
                   <Text
                     style={[
@@ -339,6 +384,9 @@ export default function InsightsScreen() {
                     }))
                   }
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={season.label}
                 >
                   <Text
                     style={[
@@ -364,6 +412,9 @@ export default function InsightsScreen() {
                     setSelection((current) => ({ ...current, month }))
                   }
                   activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={`${month} 月`}
                 >
                   <Text
                     style={[
@@ -425,7 +476,9 @@ export default function InsightsScreen() {
             <>
               <UnwornShelf
                 items={data.never_worn}
+                totalCount={data.never_worn_total}
                 onPressItem={(item) => router.push(`/item/${item.id}`)}
+                onSeeAll={() => setUnwornOpen(true)}
               />
 
               <View style={styles.card}>
@@ -509,6 +562,51 @@ export default function InsightsScreen() {
         </>
       ) : null}
       </ScrollView>
+
+      {unwornOpen ? (
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setUnwornOpen(false)}
+        >
+          <Pressable style={styles.modalCard} onPress={() => {}}>
+            <View style={styles.modalHead}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.modalTitle}>買了但還沒穿</Text>
+                <Text style={styles.modalSub}>
+                  {data?.never_worn_total ?? 0} 件
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={styles.modalClose}
+                onPress={() => setUnwornOpen(false)}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="關閉"
+              >
+                <X size={16} color={colors.sub} strokeWidth={2} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView
+              style={styles.modalList}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 4 }}
+            >
+              {(data?.never_worn ?? []).map((item) => (
+                <TopItemRow
+                  key={item.id}
+                  row={{ item, count: 0 }}
+                  size={38}
+                  showCount={false}
+                  onPress={() => {
+                    setUnwornOpen(false);
+                    router.push(`/item/${item.id}`);
+                  }}
+                />
+              ))}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -571,7 +669,9 @@ const styles = themedStyles((colors) =>
     },
     categoryTab: {
       flex: 1,
+      minHeight: 40,
       alignItems: "center",
+      justifyContent: "center",
       paddingVertical: 7,
       borderRadius: radius.full,
     },
@@ -591,9 +691,9 @@ const styles = themedStyles((colors) =>
     },
     yearControl: { flexDirection: "row", alignItems: "center", gap: 8 },
     yearStep: {
-      width: 26,
-      height: 26,
-      borderRadius: 13,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: colors.bg,
@@ -606,7 +706,9 @@ const styles = themedStyles((colors) =>
     optionRow: { flexDirection: "row", gap: 6, marginTop: 10 },
     optionChip: {
       flex: 1,
+      minHeight: 40,
       alignItems: "center",
+      justifyContent: "center",
       paddingVertical: 8,
       borderRadius: radius.full,
       backgroundColor: colors.chip,
@@ -622,7 +724,9 @@ const styles = themedStyles((colors) =>
     },
     monthChip: {
       width: "23%",
+      minHeight: 40,
       alignItems: "center",
+      justifyContent: "center",
       paddingVertical: 8,
       borderRadius: radius.sm,
       backgroundColor: colors.chip,
@@ -825,5 +929,42 @@ const styles = themedStyles((colors) =>
       textAlign: "center",
       lineHeight: 16,
     },
+    modalBackdrop: {
+      position: "absolute",
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 50,
+      backgroundColor: colors.overlay,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 24,
+    },
+    modalCard: {
+      width: "100%",
+      maxWidth: 360,
+      backgroundColor: colors.card,
+      borderRadius: radius.lg,
+      padding: 16,
+    },
+    modalHead: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 10,
+      marginBottom: 10,
+    },
+    modalTitle: { fontSize: 16, fontWeight: "900", color: colors.text },
+    modalSub: { fontSize: 10, color: colors.sub, marginTop: 3 },
+    modalClose: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    modalList: { maxHeight: 460 },
   })
 );

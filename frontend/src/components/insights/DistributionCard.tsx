@@ -193,7 +193,7 @@ const styles = themedStyles((colors) =>
       marginTop: 12,
       gap: 2,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: "rgba(0,0,0,0.12)",
+      borderColor: colors.border,
     },
     empty: {
       fontSize: 10.5,
@@ -216,7 +216,7 @@ const styles = themedStyles((colors) =>
       height: 10,
       borderRadius: 5,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: "rgba(0,0,0,0.12)",
+      borderColor: colors.border,
     },
     label: { flexShrink: 1, fontSize: 11, color: colors.text },
     count: { fontSize: 10.5, fontWeight: "800", color: colors.text },

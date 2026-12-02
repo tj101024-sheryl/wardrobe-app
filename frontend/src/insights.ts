@@ -119,7 +119,7 @@ export function periodFor(
   }
   return {
     category,
-    label: `${year} 冬季`,
+    label: `${year}–${year + 1} 冬季`,
     from: iso(year, 12, 1),
     to: iso(year + 1, 2, lastDay(year + 1, 2)),
   };

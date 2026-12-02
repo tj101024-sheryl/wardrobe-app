@@ -335,7 +335,7 @@ def build_insights(
         for item in added
         if item.item_type in ("clothes", "accessories")
         and (item.wear_count or 0) == 0
-    ][:8]
+    ]
 
     top_item = top_items[0] if top_items else None
     overview = {
@@ -373,6 +373,7 @@ def build_insights(
         },
         "top_items": top_items,
         "never_worn": never_worn,
+        "never_worn_total": len(never_worn),
         "makeup": {
             "top_products": top_products,
             "by_group": _counts(makeup_group, group_labels),

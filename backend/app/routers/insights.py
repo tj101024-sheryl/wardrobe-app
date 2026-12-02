@@ -102,6 +102,7 @@ def get_insights(
         worn=data["worn"],
         top_items=top_items,
         never_worn=never_worn,
+        never_worn_total=data["never_worn_total"],
         makeup=makeup,
         timeline=data["timeline"],
     )

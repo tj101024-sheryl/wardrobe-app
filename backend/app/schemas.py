@@ -550,6 +550,7 @@ class InsightsOut(BaseModel):
     worn: dict
     top_items: list[InsightItemOut] = Field(default_factory=list)
     never_worn: list[ItemOut] = Field(default_factory=list)
+    never_worn_total: int = 0
     makeup: dict
     timeline: list[dict] = Field(default_factory=list)
 

@@ -293,6 +293,7 @@ export type InsightsData = {
   unfilled_brand_count: number;
   top_items: InsightItem[];
   never_worn: Item[];
+  never_worn_total: number;
   makeup: {
     top_products: InsightItem[];
     by_group: InsightCount[];
