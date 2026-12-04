@@ -11,6 +11,7 @@ import {
   User,
 } from "lucide-react-native";
 import { colors, themedStyles, useThemeRefresh } from "../../theme";
+import { useResponsive } from "../../responsive";
 import AddSheet from "../../components/AddSheet";
 
 function TabIcon({
@@ -33,17 +34,19 @@ function TabIcon({
 
 export default function TabsLayout() {
   useThemeRefresh();
+  const { isDesktop } = useResponsive();
   const [addOpen, setAddOpen] = useState(false);
 
   return (
     <>
       <Tabs
       screenOptions={{
+        headerShown: !isDesktop,
         headerStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
         headerTintColor: colors.text,
         headerTitleStyle: { fontWeight: "800", fontSize: 18 },
-        tabBarStyle: tabStyles.bar,
+        tabBarStyle: isDesktop ? tabStyles.hidden : tabStyles.bar,
         tabBarShowLabel: false,
       }}
     >
@@ -127,6 +130,7 @@ export default function TabsLayout() {
 }
 
 const tabStyles = themedStyles((colors) => StyleSheet.create({
+  hidden: { display: "none" },
   bar: {
     backgroundColor: colors.card,
     borderTopColor: colors.divider,

@@ -42,7 +42,9 @@ import AlbumCard from "../components/AlbumCard";
 import DayDetailCard from "../components/DayDetailCard";
 import EntryRow from "../components/EntryRow";
 import PeriodSummaryCard from "../components/PeriodSummaryCard";
-import { colors, themedStyles } from "../theme";
+import { DesktopDayPanel } from "../components/DesktopDayPanel";
+import { useResponsive } from "../responsive";
+import { colors, radius, themedStyles } from "../theme";
 
 const MODES: { key: OutfitTab; label: string }[] = [
   { key: "outfit", label: "穿搭" },
@@ -53,6 +55,8 @@ const EXPANDED_KEY = "outfits:album:expanded";
 
 export default function OutfitsScreen() {
   const insets = useSafeAreaInsets();
+  const { isDesktop, contentWidth } = useResponsive();
+  const twoColumn = isDesktop && contentWidth >= 860;
   const today = ymd(new Date());
 
   const [mode, setMode] = useState<OutfitTab>("outfit");
@@ -297,15 +301,41 @@ export default function OutfitsScreen() {
     : `已記錄 ${recordedCount} / ${eligibleCount} 天`;
   const summaryEmpty = expanded ? "本月還沒有紀錄" : "本週還沒有紀錄";
 
+  const albumCard = (
+    <AlbumCard
+      expanded={expanded}
+      mode={mode}
+      monthCursor={monthCursor}
+      weekCursor={weekCursor}
+      selectedDate={selectedDate}
+      today={today}
+      index={index}
+      loading={loading}
+      recordedCount={recordedCount}
+      eligibleCount={eligibleCount}
+      canGoNext={canGoNext}
+      maxWidth={twoColumn ? contentWidth - 340 : undefined}
+      onToggle={toggleExpanded}
+      onPrev={() => (expanded ? pageMonth(-1) : pageWeek(-1))}
+      onNext={() => (expanded ? pageMonth(1) : pageWeek(1))}
+      onSelect={selectDate}
+      onCreate={(date) => {
+        setSelectedDate(date);
+        openEditor(date);
+      }}
+    />
+  );
+
   return (
     <View style={styles.container}>
       <View
         style={[
           styles.topBar,
+          isDesktop && styles.topBarDesktop,
           { paddingTop: Math.max(insets.top, Platform.OS === "web" ? 8 : 6) },
         ]}
       >
-        <View style={styles.modeTabs}>
+        <View style={[styles.modeTabs, isDesktop && styles.modeTabsDesktop]}>
           {MODES.map((item) => {
             const active = mode === item.key;
             return (
@@ -315,7 +345,11 @@ export default function OutfitsScreen() {
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={item.label}
                 onPress={() => switchMode(item.key)}
-                style={[styles.modeTab, active && styles.modeTabActive]}
+                style={[
+                  styles.modeTab,
+                  isDesktop && styles.modeTabDesktop,
+                  active && styles.modeTabActive,
+                ]}
               >
                 <Text
                   style={[
@@ -329,27 +363,73 @@ export default function OutfitsScreen() {
             );
           })}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="穿搭提醒設定"
-          onPress={() => router.push("/settings/notifications")}
-          style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-        >
-          <Bell size={16} color={colors.text} strokeWidth={2} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="設定"
-          onPress={() => router.push("/settings")}
-          style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-        >
-          <Settings size={16} color={colors.text} strokeWidth={2} />
-        </Pressable>
+        {isDesktop ? (
+          <View style={styles.toolbarActions}>
+            {mode === "outfit" ? (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="顏色牆"
+                  onPress={() => router.push("/explore/color")}
+                  style={styles.toolbarBtn}
+                >
+                  <Text style={styles.toolbarBtnText}>顏色牆</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="隨便滑"
+                  onPress={() => router.push("/explore/swipe")}
+                  style={styles.toolbarBtn}
+                >
+                  <Text style={styles.toolbarBtnText}>隨便滑</Text>
+                </Pressable>
+              </>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={mode === "outfit" ? "穿搭靈感庫" : "妝容靈感庫"}
+              onPress={() => router.push(`/inspiration/${mode}` as any)}
+              style={[styles.toolbarBtn, styles.toolbarBtnStrong]}
+            >
+              <Text style={styles.toolbarBtnText}>
+                {mode === "outfit" ? "穿搭靈感庫" : "妝容靈感庫"}
+              </Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="穿搭提醒設定"
+              onPress={() => router.push("/settings/notifications")}
+              style={({ pressed }) => [
+                styles.iconButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Bell size={16} color={colors.text} strokeWidth={2} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="設定"
+              onPress={() => router.push("/settings")}
+              style={({ pressed }) => [
+                styles.iconButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Settings size={16} color={colors.text} strokeWidth={2} />
+            </Pressable>
+          </>
+        )}
       </View>
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          isDesktop && styles.contentDesktop,
+        ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -378,52 +458,52 @@ export default function OutfitsScreen() {
           </View>
         ) : null}
 
-        <AlbumCard
-          expanded={expanded}
-          mode={mode}
-          monthCursor={monthCursor}
-          weekCursor={weekCursor}
-          selectedDate={selectedDate}
-          today={today}
-          index={index}
-          loading={loading}
-          recordedCount={recordedCount}
-          eligibleCount={eligibleCount}
-          canGoNext={canGoNext}
-          onToggle={toggleExpanded}
-          onPrev={() => (expanded ? pageMonth(-1) : pageWeek(-1))}
-          onNext={() => (expanded ? pageMonth(1) : pageWeek(1))}
-          onSelect={selectDate}
-          onCreate={(date) => {
-            setSelectedDate(date);
-            openEditor(date);
-          }}
-        />
+        {isDesktop ? (
+          <View style={twoColumn ? styles.columns : styles.columnsStack}>
+            <View style={twoColumn ? styles.calendarCol : undefined}>
+              {albumCard}
+            </View>
+            <View style={twoColumn ? styles.panelCol : styles.panelColStack}>
+              <DesktopDayPanel
+                date={selectedDate}
+                mode={mode}
+                record={current}
+                otherRecorded={otherRecorded}
+                onEdit={() => openEditor(selectedDate, current?.id)}
+                onSwitchMode={() => switchMode(otherMode)}
+              />
+            </View>
+          </View>
+        ) : (
+          <>
+            {albumCard}
 
-        <DayDetailCard
-          date={selectedDate}
-          mode={mode}
-          record={current}
-          expanded={expanded}
-          otherRecorded={otherRecorded}
-          onCollapse={collapse}
-          onEdit={() => openEditor(selectedDate, current?.id)}
-          onSwitchMode={() => switchMode(otherMode)}
-        />
+            <DayDetailCard
+              date={selectedDate}
+              mode={mode}
+              record={current}
+              expanded={expanded}
+              otherRecorded={otherRecorded}
+              onCollapse={collapse}
+              onEdit={() => openEditor(selectedDate, current?.id)}
+              onSwitchMode={() => switchMode(otherMode)}
+            />
 
-        <PeriodSummaryCard
-          title={summaryTitle}
-          rightText={summaryRight}
-          recordedDays={summary.recordedDays}
-          photoDays={summary.photoDays}
-          photoColors={photoColors}
-          topItem={summary.topItem}
-          topBrand={summary.topBrand}
-          emptyText={summaryEmpty}
-          mode={mode}
-        />
+            <PeriodSummaryCard
+              title={summaryTitle}
+              rightText={summaryRight}
+              recordedDays={summary.recordedDays}
+              photoDays={summary.photoDays}
+              photoColors={photoColors}
+              topItem={summary.topItem}
+              topBrand={summary.topBrand}
+              emptyText={summaryEmpty}
+              mode={mode}
+            />
 
-        <EntryRow mode={mode} />
+            <EntryRow mode={mode} />
+          </>
+        )}
         <View style={styles.bottomSpace} />
       </ScrollView>
     </View>
@@ -440,6 +520,12 @@ const styles = themedStyles((colors) =>
       paddingHorizontal: 12,
       paddingBottom: 8,
     },
+    topBarDesktop: {
+      paddingHorizontal: 0,
+      paddingBottom: 14,
+      gap: 12,
+      justifyContent: "space-between",
+    },
     modeTabs: {
       flex: 1,
       height: 36,
@@ -448,11 +534,24 @@ const styles = themedStyles((colors) =>
       borderRadius: 999,
       padding: 3,
     },
+    modeTabsDesktop: {
+      flexGrow: 0,
+      flexShrink: 0,
+      flexBasis: 206,
+      height: 44,
+      padding: 3,
+    },
     modeTab: {
       flex: 1,
       alignItems: "center",
       justifyContent: "center",
       borderRadius: 999,
+    },
+    modeTabDesktop: {
+      flexGrow: 0,
+      flexShrink: 0,
+      flexBasis: 100,
+      width: 100,
     },
     modeTabActive: { backgroundColor: colors.primary },
     modeTabText: {
@@ -461,6 +560,23 @@ const styles = themedStyles((colors) =>
       color: colors.sub,
     },
     modeTabTextActive: { color: "#fff" },
+    toolbarActions: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    toolbarBtn: {
+      height: 40,
+      borderRadius: radius.full,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.card,
+      paddingHorizontal: 18,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    toolbarBtnStrong: { borderColor: colors.text },
+    toolbarBtnText: { fontSize: 12, fontWeight: "700", color: colors.text },
     iconButton: {
       width: 34,
       height: 34,
@@ -474,6 +590,16 @@ const styles = themedStyles((colors) =>
     pressed: { opacity: 0.6 },
     scroll: { flex: 1 },
     content: { flexGrow: 1, paddingBottom: 2 },
+    contentDesktop: { paddingHorizontal: 0, paddingTop: 4, paddingBottom: 24 },
+    columns: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 20,
+    },
+    columnsStack: { gap: 16 },
+    calendarCol: { flex: 1, minWidth: 0 },
+    panelCol: { width: 320, flexShrink: 0 },
+    panelColStack: { width: "100%", maxWidth: 520 },
     bottomSpace: { height: 6 },
     errorBox: {
       marginHorizontal: 12,

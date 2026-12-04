@@ -7,7 +7,6 @@ import {View,
   ActivityIndicator,
   Alert,
   Platform,
-  useWindowDimensions,
   Image,
   Linking,
 } from "react-native";
@@ -32,7 +31,7 @@ import { ItemThumb } from "../components/ItemThumb";
 import { OutfitPreview } from "../components/OutfitCanvas";
 import CommentsModal from "../components/CommentsModal";
 import ShareSheet from "../components/ShareSheet";
-import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
+import { useResponsive } from "../responsive";
 import { syncOutfitReminders } from "../notifications";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
@@ -61,9 +60,9 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
   const [shareOpen, setShareOpen] = useState(false);
   const [savedItemId, setSavedItemId] = useState<number | null>(null);
   const [savingItem, setSavingItem] = useState(false);
-  const { width } = useWindowDimensions();
-  const frame = Math.min(width, PHONE_MAX_WIDTH);
-  const heroSize = Math.min(frame - 36, 260);
+  const { contentWidth } = useResponsive();
+  const frame = Math.min(contentWidth, 760);
+  const heroSize = Math.min(frame - 36, 360);
   const today = ymd(new Date());
 
   const load = useCallback(

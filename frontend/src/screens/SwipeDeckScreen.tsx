@@ -15,7 +15,7 @@ import { CATEGORY_GROUPS, colorGroupOf } from "../color";
 import { getLocalWeather, deckMatchesWeather, SimpleWeather } from "../weather";
 import { ItemThumb } from "../components/ItemThumb";
 import SwipeCard, { DeckCardFace } from "../components/SwipeCard";
-import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
+import { useResponsive } from "../responsive";
 import { ymd } from "../date";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
@@ -52,8 +52,9 @@ function buildDeck(
 
 export default function SwipeDeckScreen() {
   useThemeRefresh();
-  const { width, height } = useWindowDimensions();
-  const frame = Math.min(width, PHONE_MAX_WIDTH);
+  const { height } = useWindowDimensions();
+  const { contentWidth } = useResponsive();
+  const frame = Math.min(contentWidth, 640);
   const contentW = frame - 36;
   const cardW = contentW - 12;
   const cardH = Math.min(400, Math.max(240, height - 520));

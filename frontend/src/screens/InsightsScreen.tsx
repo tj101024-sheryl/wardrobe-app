@@ -24,7 +24,7 @@ import {
   periodFor,
 } from "../insights";
 import { InsightsData, InsightCount, InsightItem } from "../types";
-import { shortDate, ymd } from "../date";
+import { shortDate } from "../date";
 import { ItemThumb } from "../components/ItemThumb";
 import { SummaryCard } from "../components/insights/SummaryCard";
 import { UnwornShelf } from "../components/insights/UnwornShelf";
@@ -33,6 +33,7 @@ import {
   DistributionTab,
 } from "../components/insights/DistributionCard";
 import { MonthlyTrendCard } from "../components/insights/MonthlyTrendCard";
+import { useResponsive } from "../responsive";
 import { colors, radius, themedStyles, useThemeRefresh } from "../theme";
 
 function Section({
@@ -162,6 +163,7 @@ function Highlight({
 export default function InsightsScreen() {
   useThemeRefresh();
   const insets = useSafeAreaInsets();
+  const { isDesktop } = useResponsive();
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
   const [category, setCategory] = useState<InsightCategory>("year");
@@ -242,6 +244,9 @@ export default function InsightsScreen() {
     style: data?.added.by_style ?? [],
     brand: data?.added.by_brand ?? [],
   };
+  const typeSummary = (data?.added.by_type ?? [])
+    .map((row) => `${row.label} ${row.count}`)
+    .join(" · ");
 
   return (
     <View style={styles.screen}>
@@ -256,20 +261,22 @@ export default function InsightsScreen() {
           <ChevronLeft size={18} color={colors.text} strokeWidth={2.2} />
           <Text style={styles.backText}>返回</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.headerIconBtn}
-          onPress={() => router.push("/settings")}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel="設定"
-        >
-          <Settings size={19} color={colors.sub} strokeWidth={2} />
-        </TouchableOpacity>
+        {!isDesktop ? (
+          <TouchableOpacity
+            style={styles.headerIconBtn}
+            onPress={() => router.push("/settings")}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="設定"
+          >
+            <Settings size={19} color={colors.sub} strokeWidth={2} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, isDesktop && styles.contentDesktop]}
       >
         <View style={styles.heroHead}>
         <View>
@@ -449,19 +456,55 @@ export default function InsightsScreen() {
         </View>
       ) : data && overview ? (
         <>
-          <SummaryCard
-            label={data.period.label}
-            range={`${shortDate(data.period.start)} – ${shortDate(
-              data.period.end
-            )}`}
-            addedCount={overview.items_added}
-            wornItemCount={overview.items_worn}
-            wearCount={overview.wear_events}
-            recordDays={overview.recorded_days}
-            onRecordToday={() =>
-              router.push(`/outfit/edit?date=${ymd(new Date())}`)
-            }
-          />
+          {isDesktop ? (
+            <>
+              <View style={styles.dHeaderRow}>
+                <View>
+                  <Text style={styles.dPeriod}>{data.period.label}</Text>
+                  <Text style={styles.dRange}>
+                    {shortDate(data.period.start)} –{" "}
+                    {shortDate(data.period.end)}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.dStatRow}>
+                <View style={[styles.dStatCard, styles.dStatDark]}>
+                  <Text style={[styles.dStatNum, styles.dStatNumDark]}>
+                    {overview.items_added}
+                  </Text>
+                  <Text style={[styles.dStatLabel, styles.dStatLabelDark]}>
+                    件新增單品
+                  </Text>
+                  <Text style={styles.dStatTypes} numberOfLines={2}>
+                    {typeSummary || "這個期間還沒有新增"}
+                  </Text>
+                </View>
+                <View style={styles.dStatCard}>
+                  <Text style={styles.dStatNum}>{overview.items_worn}</Text>
+                  <Text style={styles.dStatLabel}>穿過單品</Text>
+                </View>
+                <View style={styles.dStatCard}>
+                  <Text style={styles.dStatNum}>{overview.wear_events}</Text>
+                  <Text style={styles.dStatLabel}>穿著次數</Text>
+                </View>
+                <View style={styles.dStatCard}>
+                  <Text style={styles.dStatNum}>{overview.recorded_days}</Text>
+                  <Text style={styles.dStatLabel}>紀錄天數</Text>
+                </View>
+              </View>
+            </>
+          ) : (
+            <SummaryCard
+              label={data.period.label}
+              range={`${shortDate(data.period.start)} – ${shortDate(
+                data.period.end
+              )}`}
+              addedCount={overview.items_added}
+              wornItemCount={overview.items_worn}
+              wearCount={overview.wear_events}
+              recordDays={overview.recorded_days}
+            />
+          )}
 
           {empty ? (
             <View style={styles.emptyCard}>
@@ -474,12 +517,80 @@ export default function InsightsScreen() {
             </View>
           ) : (
             <>
-              <UnwornShelf
-                items={data.never_worn}
-                totalCount={data.never_worn_total}
-                onPressItem={(item) => router.push(`/item/${item.id}`)}
-                onSeeAll={() => setUnwornOpen(true)}
-              />
+              {isDesktop ? (
+                <>
+                  <View style={styles.card}>
+                    <View style={styles.sectionHead}>
+                      <Text style={styles.sectionTitle}>
+                        買了但還沒穿 ·{" "}
+                        {data.never_worn_total || data.never_worn.length} 件
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setUnwornOpen(true)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.dSeeAll}>查看全部 ›</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.dUnwornRow}
+                    >
+                      {data.never_worn.slice(0, 8).map((item) => (
+                        <TouchableOpacity
+                          key={item.id}
+                          style={styles.dUnwornItem}
+                          onPress={() => router.push(`/item/${item.id}`)}
+                          activeOpacity={0.85}
+                        >
+                          <ItemThumb item={item} size={92} />
+                          <Text style={styles.dUnwornName} numberOfLines={1}>
+                            {item.name || "未命名衣物"}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
+
+                  <View style={styles.dTwoCols}>
+                    <View style={[styles.card, styles.dHalf]}>
+                      <View style={styles.sectionHead}>
+                        <Text style={styles.sectionTitle}>常用顏色</Text>
+                        <Text style={styles.sectionSub}>新增單品</Text>
+                      </View>
+                      <Bars
+                        rows={data.added.by_color}
+                        empty="這段期間還沒有顏色資料"
+                        limit={3}
+                      />
+                    </View>
+                    <View style={[styles.card, styles.dHalf]}>
+                      <View style={styles.sectionHead}>
+                        <Text style={styles.sectionTitle}>品牌件數</Text>
+                        <Text style={styles.sectionSub}>新增單品</Text>
+                      </View>
+                      <Bars
+                        rows={data.added.by_brand}
+                        empty="這段期間還沒有品牌資料"
+                        limit={3}
+                      />
+                      {(data.unfilled_brand_count ?? 0) > 0 ? (
+                        <Text style={styles.dBrandNotice}>
+                          未填寫 {data.unfilled_brand_count} 件
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                </>
+              ) : (
+                <UnwornShelf
+                  items={data.never_worn}
+                  totalCount={data.never_worn_total}
+                  onPressItem={(item) => router.push(`/item/${item.id}`)}
+                  onSeeAll={() => setUnwornOpen(true)}
+                />
+              )}
 
               <View style={styles.card}>
                 <View style={styles.sectionHead}>
@@ -645,6 +756,58 @@ const styles = themedStyles((colors) =>
       justifyContent: "center",
     },
     content: { padding: 16, paddingTop: 4, paddingBottom: 48 },
+    contentDesktop: {
+      width: "100%",
+      maxWidth: 1160,
+      alignSelf: "center",
+      paddingHorizontal: 0,
+      paddingTop: 20,
+    },
+    dHeaderRow: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      justifyContent: "space-between",
+      gap: 16,
+      marginBottom: 14,
+    },
+    dPeriod: { fontSize: 14, fontWeight: "800", color: colors.text },
+    dRange: { fontSize: 10.5, color: colors.sub, marginTop: 4 },
+    dStatRow: { flexDirection: "row", gap: 12, marginBottom: 16 },
+    dStatCard: {
+      flex: 1,
+      minHeight: 132,
+      backgroundColor: colors.card,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 18,
+      justifyContent: "center",
+    },
+    dStatDark: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    dStatNum: { fontSize: 40, fontWeight: "900", color: colors.text },
+    dStatNumDark: { color: "#fff" },
+    dStatLabel: { fontSize: 11, color: colors.sub, marginTop: 2 },
+    dStatLabelDark: { color: "rgba(255,255,255,0.65)" },
+    dStatTypes: {
+      fontSize: 9.5,
+      color: "rgba(255,255,255,0.55)",
+      marginTop: 10,
+      lineHeight: 14,
+    },
+    dTwoCols: { flexDirection: "row", gap: 16 },
+    dHalf: { flex: 1, minWidth: 0 },
+    dSeeAll: { fontSize: 10.5, fontWeight: "700", color: colors.sub },
+    dUnwornRow: { gap: 10, paddingRight: 8 },
+    dUnwornItem: { width: 92 },
+    dUnwornName: {
+      fontSize: 9.5,
+      color: colors.sub,
+      marginTop: 5,
+    },
+    dBrandNotice: { fontSize: 9.5, color: colors.sub, marginTop: 8 },
     heroHead: { marginBottom: 10 },
     title: { fontSize: 26, fontWeight: "800", color: colors.text },
     subtitle: {

@@ -1,8 +1,12 @@
-import React from "react";
-import { Stack } from "expo-router";
+import React, { useState } from "react";
+import { View } from "react-native";
+import { Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { AuthProvider } from "../auth";
+import AddSheet from "../components/AddSheet";
+import { DesktopSidebar } from "../components/DesktopSidebar";
 import { PhoneFrame } from "../components/PhoneFrame";
+import { CONTENT_OUTER_MAX_WIDTH, useResponsive } from "../responsive";
 import { useNotificationObserver } from "../useNotificationObserver";
 import { ThemeProvider, useTheme } from "../theme";
 
@@ -20,9 +24,13 @@ export default function RootLayout() {
 
 function RootLayoutInner() {
   const { colors, effectiveMode } = useTheme();
+  const { isDesktop } = useResponsive();
+  const pathname = usePathname();
+  const [addOpen, setAddOpen] = useState(false);
+  const authRoute = pathname === "/login" || pathname === "/register";
 
-  return (
-    <PhoneFrame>
+  const content = (
+    <>
       <StatusBar style={effectiveMode === "dark" ? "light" : "dark"} />
       <Stack
         screenOptions={{
@@ -83,6 +91,31 @@ function RootLayoutInner() {
           <Stack.Screen name="settings/thermal" options={{ title: "體感溫度" }} />
           <Stack.Screen name="settings/about" options={{ title: "關於" }} />
         </Stack>
-      </PhoneFrame>
+    </>
+  );
+
+  if (!isDesktop) {
+    return <PhoneFrame>{content}</PhoneFrame>;
+  }
+
+  return (
+    <View style={{ flex: 1, flexDirection: "row", backgroundColor: colors.bg }}>
+      {authRoute ? null : <DesktopSidebar onAdd={() => setAddOpen(true)} />}
+      <View style={{ flex: 1, alignItems: "center" }}>
+        <View
+          style={{
+            flex: 1,
+            width: "100%",
+            maxWidth: CONTENT_OUTER_MAX_WIDTH,
+            paddingHorizontal: 32,
+          }}
+        >
+          {content}
+        </View>
+      </View>
+      {authRoute ? null : (
+        <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} />
+      )}
+    </View>
   );
 }

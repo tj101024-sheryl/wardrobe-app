@@ -1,0 +1,21 @@
+import { Platform, useWindowDimensions } from "react-native";
+
+export const DESKTOP_MIN_WIDTH = 900;
+export const SIDEBAR_WIDTH = 220;
+export const CONTENT_MAX_WIDTH = 1160;
+export const CONTENT_OUTER_MAX_WIDTH = CONTENT_MAX_WIDTH + 64;
+export const MOBILE_MAX_WIDTH = 430;
+
+/**
+ * 手機與原生 App 維持原本的窄版；
+ * 只有在網頁且視窗夠寬時才切換成側邊欄＋寬版內容。
+ * contentWidth 是扣掉桌面內容區左右各 32px 內距後的可用寬度。
+ */
+export function useResponsive() {
+  const { width, height } = useWindowDimensions();
+  const isDesktop = Platform.OS === "web" && width >= DESKTOP_MIN_WIDTH;
+  const contentWidth = isDesktop
+    ? Math.min(width - SIDEBAR_WIDTH, CONTENT_OUTER_MAX_WIDTH) - 64
+    : Math.min(width, MOBILE_MAX_WIDTH);
+  return { width, height, isDesktop, contentWidth };
+}

@@ -6,7 +6,6 @@ import {View,
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  useWindowDimensions,
 } from "react-native";
 import * as Location from "expo-location";
 import { router, useFocusEffect } from "expo-router";
@@ -22,7 +21,7 @@ import {
   outfitRoleOf,
 } from "../types";
 import { ItemThumb } from "../components/ItemThumb";
-import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
+import { useResponsive } from "../responsive";
 import { WEEKDAY_LABELS, ymd, weekdayIndex } from "../date";
 import { thermalBand } from "../thermal";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
@@ -54,8 +53,8 @@ function weatherEmoji(code: number): string {
 
 export default function WeatherOutfitScreen() {
   useThemeRefresh();
-  const { width } = useWindowDimensions();
-  const frame = Math.min(width, PHONE_MAX_WIDTH);
+  const { contentWidth } = useResponsive();
+  const frame = Math.min(contentWidth, 900);
   const groupItemW = (frame - 36 - 24) / 3;
 
   const [weather, setWeather] = useState<WeatherData | null>(null);

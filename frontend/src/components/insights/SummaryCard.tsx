@@ -1,6 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Plus } from "lucide-react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { radius, themedStyles } from "../../theme";
 
 function Stat({
@@ -27,7 +26,6 @@ export function SummaryCard({
   wornItemCount,
   wearCount,
   recordDays,
-  onRecordToday,
 }: {
   label: string;
   range: string;
@@ -35,7 +33,6 @@ export function SummaryCard({
   wornItemCount: number;
   wearCount: number;
   recordDays: number;
-  onRecordToday: () => void;
 }) {
   return (
     <View style={styles.card}>
@@ -54,17 +51,6 @@ export function SummaryCard({
         <Stat value={wearCount} label="穿著次數" divider />
         <Stat value={recordDays} label="紀錄天數" divider />
       </View>
-
-      <TouchableOpacity
-        style={styles.button}
-        onPress={onRecordToday}
-        activeOpacity={0.85}
-        accessibilityRole="button"
-        accessibilityLabel="記錄今天的穿搭"
-      >
-        <Plus size={16} color="#1a1a1a" strokeWidth={2.4} />
-        <Text style={styles.buttonText}>記錄今天的穿搭</Text>
-      </TouchableOpacity>
     </View>
   );
 }
@@ -127,16 +113,5 @@ const styles = themedStyles((colors) =>
       color: "rgba(255,255,255,0.62)",
       marginTop: 4,
     },
-    button: {
-      marginTop: 18,
-      height: 48,
-      borderRadius: radius.full,
-      backgroundColor: "#fff",
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 6,
-    },
-    buttonText: { fontSize: 13, fontWeight: "800", color: "#1a1a1a" },
   })
 );

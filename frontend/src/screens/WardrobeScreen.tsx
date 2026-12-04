@@ -15,7 +15,7 @@ import {View,
   Image,
 } from "react-native";
 import { useFocusEffect, router } from "expo-router";
-import { BarChart3 } from "lucide-react-native";
+import { BarChart3, Search } from "lucide-react-native";
 import { http } from "../api";
 import {
   ITEM_TYPES,
@@ -29,6 +29,8 @@ import {
 } from "../types";
 import { useCategoryTree } from "../useCategories";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
+import { colorLabel } from "../color";
+import { useResponsive } from "../responsive";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 export default function WardrobeScreen() {
@@ -42,12 +44,22 @@ export default function WardrobeScreen() {
   const [efficacyFilter, setEfficacyFilter] = useState("");
   const [brandFilter, setBrandFilter] = useState("");
   const [brandOpen, setBrandOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [manage, setManage] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
-  const numColumns = 2;
+  const { isDesktop, contentWidth } = useResponsive();
+  const gridGap = isDesktop ? 16 : 12;
+  const numColumns = isDesktop
+    ? Math.max(2, Math.floor((contentWidth + gridGap) / (150 + gridGap)))
+    : 2;
+  const cardMaxWidth = isDesktop
+    ? (contentWidth - gridGap * (numColumns - 1)) / numColumns
+    : (contentWidth - 128 - gridGap * (numColumns - 1)) / numColumns;
+  const itemTypeLabel =
+    ITEM_TYPES.find((entry) => entry.key === itemType)?.label ?? "";
 
   const { cats, tree, labelOf, fullLabelOf, keysOfBranch, reload: reloadCats } =
     useCategoryTree(itemType);
@@ -172,7 +184,7 @@ export default function WardrobeScreen() {
     }, [load])
   );
 
-  // 後端只做 item_type / 功效篩選；分類與品牌範圍在前端組出來
+  // 後端只做 item_type / 功效篩選；分類、品牌與搜尋在前端組出來
   const visibleItems = useMemo(() => {
     const brandItems = brandFilter
       ? items.filter(
@@ -181,11 +193,19 @@ export default function WardrobeScreen() {
             brandFilter.trim().toUpperCase()
         )
       : items;
-    if (!rootId) return brandItems;
+    const keyword = search.trim().toLowerCase();
+    const searched = keyword
+      ? brandItems.filter(
+          (item) =>
+            (item.name || "").toLowerCase().includes(keyword) ||
+            (item.brand || "").toLowerCase().includes(keyword)
+        )
+      : brandItems;
+    if (!rootId) return searched;
     const keys = keysOfBranch(rootId);
-    if (leafKey) return brandItems.filter((i) => i.category === leafKey);
-    return brandItems.filter((i) => keys.includes(i.category));
-  }, [items, rootId, leafKey, keysOfBranch, brandFilter]);
+    if (leafKey) return searched.filter((i) => i.category === leafKey);
+    return searched.filter((i) => keys.includes(i.category));
+  }, [items, rootId, leafKey, keysOfBranch, brandFilter, search]);
 
   const brandCounts = useMemo(() => {
     const map = new Map<string, { brand: string; count: number }>();
@@ -227,6 +247,16 @@ export default function WardrobeScreen() {
   const efficacyOptions = efficaciesOf(itemType);
   const showFilter = hasEfficacyFields(itemType);
 
+  function desktopItemTitle(item: Item) {
+    const unnamed =
+      !item.name || item.name === "未命名衣物" || item.name === "未命名";
+    if (!unnamed) return item.name;
+    const color =
+      item.color || (item.color_family ? colorLabel(item.color_family) : "");
+    const category = item.category ? fullLabelOf(item.category) : "";
+    return [color, category].filter(Boolean).join("・") || "未命名衣物";
+  }
+
   function renderMenuButton(cat: ServerCategory) {
     if (!manage) return null;
     return (
@@ -243,22 +273,77 @@ export default function WardrobeScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerTop}>
-          <View>
-            <Text style={styles.greeting}>我的衣櫃</Text>
-            <Text style={styles.sub}>
-              {items.length} 件 · 隨手記錄每一天
+      <View style={[styles.header, isDesktop && styles.headerDesktop]}>
+        <View style={[styles.headerTop, isDesktop && styles.headerTopDesktop]}>
+          <View style={isDesktop ? styles.headerTitleRow : undefined}>
+            <Text style={styles.greeting} numberOfLines={1}>
+              我的衣櫃
+            </Text>
+            <Text
+              style={[styles.sub, isDesktop && styles.headerCount]}
+              numberOfLines={1}
+            >
+              {isDesktop
+                ? `${itemTypeLabel} ${items.length} 件`
+                : `${items.length} 件 · 隨手記錄每一天`}
             </Text>
           </View>
           <View style={styles.headerActions}>
-            <TouchableOpacity
-              style={styles.guideBtn}
-              onPress={() => router.push("/size-guide")}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.guideText}>尺寸指南</Text>
-            </TouchableOpacity>
+            {isDesktop ? (
+              <>
+                <View style={styles.searchBox}>
+                  <Search size={15} color={colors.faint} strokeWidth={2} />
+                  <TextInput
+                    style={styles.searchInput}
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="搜尋名稱、品牌"
+                    placeholderTextColor={colors.faint}
+                  />
+                </View>
+                <TouchableOpacity
+                  style={[
+                    styles.filterBtn,
+                    brandFilter && styles.filterBtnActive,
+                  ]}
+                  onPress={() => setBrandOpen(true)}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.filterText,
+                      brandFilter && styles.filterTextActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {brandFilter || "品牌 ▼"}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.guideBtn}
+                  onPress={() => router.push("/size-guide")}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.guideText}>尺寸指南</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.insightBtn}
+                  onPress={() => router.push("/insights")}
+                  activeOpacity={0.8}
+                  accessibilityLabel="衣櫃統計"
+                >
+                  <BarChart3 size={15} color={colors.sub} strokeWidth={2} />
+                </TouchableOpacity>
+              </>
+            ) : (
+              <TouchableOpacity
+                style={styles.guideBtn}
+                onPress={() => router.push("/size-guide")}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.guideText}>尺寸指南</Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               style={[styles.manageBtn, manage && styles.manageBtnActive]}
               onPress={() => setManage((m) => !m)}
@@ -274,13 +359,23 @@ export default function WardrobeScreen() {
         </View>
       </View>
 
-      <View style={styles.segment}>
+      <View
+        style={[
+          styles.segment,
+          Platform.OS === "web" && styles.segmentWeb,
+          isDesktop && styles.segmentDesktop,
+        ]}
+      >
         {ITEM_TYPES.map((t) => {
           const active = itemType === t.key;
           return (
             <TouchableOpacity
               key={t.key}
-              style={[styles.segmentItem, active && styles.segmentItemActive]}
+              style={[
+                styles.segmentItem,
+                isDesktop && styles.segmentItemDesktop,
+                active && styles.segmentItemActive,
+              ]}
               onPress={() => chooseType(t.key)}
               activeOpacity={0.85}
             >
@@ -297,13 +392,158 @@ export default function WardrobeScreen() {
         })}
       </View>
 
+      {isDesktop ? (
+        <View style={styles.chipsBlock}>
+          <View style={styles.chipsRow}>
+            <TouchableOpacity
+              style={[styles.catChip, !rootId && styles.catChipActive]}
+              onPress={() => chooseRoot(null)}
+              activeOpacity={0.85}
+            >
+              <Text
+                style={[
+                  styles.catChipText,
+                  !rootId && styles.catChipTextActive,
+                ]}
+              >
+                全部
+              </Text>
+            </TouchableOpacity>
+            {tree.map(({ root: c }) => {
+              const active = rootId === c.id;
+              return (
+                <TouchableOpacity
+                  key={c.id}
+                  style={[styles.catChip, active && styles.catChipActive]}
+                  onPress={() => chooseRoot(c.id)}
+                  onLongPress={() => openMenu(c)}
+                  delayLongPress={350}
+                  activeOpacity={0.85}
+                >
+                  <Text
+                    style={[
+                      styles.catChipText,
+                      active && styles.catChipTextActive,
+                    ]}
+                  >
+                    {c.label}
+                  </Text>
+                  {active ? (
+                    <TouchableOpacity
+                      onPress={() => openMenu(c)}
+                      hitSlop={6}
+                      style={styles.catChipMore}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${c.label} 分類選項`}
+                    >
+                      <Text
+                        style={[
+                          styles.catChipMoreText,
+                          active && styles.catChipTextActive,
+                        ]}
+                      >
+                        ⋯
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+            <TouchableOpacity
+              style={[styles.catChip, styles.catChipAdd]}
+              onPress={() =>
+                setInputModal({ mode: "add", parentId: null, text: "" })
+              }
+              activeOpacity={0.85}
+            >
+              <Text style={styles.catChipAddText}>＋ 分類</Text>
+            </TouchableOpacity>
+          </View>
+
+          {selectedRoot && root && root.children.length > 0 ? (
+            <View style={styles.leafChipsRow}>
+              <TouchableOpacity
+                style={[styles.leafChip, !leafKey && styles.leafChipActive]}
+                onPress={() => setLeafKey(null)}
+                activeOpacity={0.85}
+              >
+                <Text
+                  style={[
+                    styles.leafChipText,
+                    !leafKey && styles.leafChipTextActive,
+                  ]}
+                >
+                  全部
+                </Text>
+              </TouchableOpacity>
+              {root.children.map((leaf) => {
+                const active = leafKey === leaf.key;
+                return (
+                  <TouchableOpacity
+                    key={leaf.id}
+                    style={[styles.leafChip, active && styles.leafChipActive]}
+                    onPress={() =>
+                      setLeafKey((k) => (k === leaf.key ? null : leaf.key))
+                    }
+                    onLongPress={() => openMenu(leaf)}
+                    delayLongPress={350}
+                    activeOpacity={0.85}
+                  >
+                    <Text
+                      style={[
+                        styles.leafChipText,
+                        active && styles.leafChipTextActive,
+                      ]}
+                    >
+                      {leaf.label}
+                    </Text>
+                    {active ? (
+                      <TouchableOpacity
+                        onPress={() => openMenu(leaf)}
+                        hitSlop={6}
+                        style={styles.catChipMore}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${leaf.label} 分類選項`}
+                      >
+                        <Text
+                          style={[
+                            styles.leafChipMoreText,
+                            active && styles.leafChipTextActive,
+                          ]}
+                        >
+                          ⋯
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+              <TouchableOpacity
+                style={[styles.leafChip, styles.leafChipAdd]}
+                onPress={() =>
+                  setInputModal({
+                    mode: "add",
+                    parentId: root.root.id,
+                    text: "",
+                  })
+                }
+                activeOpacity={0.85}
+              >
+                <Text style={styles.leafChipAddText}>＋</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
       <View style={styles.body}>
-        {/* 左側：第二層小分類 */}
-        <ScrollView
-          style={styles.sidebar}
-          contentContainerStyle={styles.sidebarContent}
-          showsVerticalScrollIndicator={false}
-        >
+        {/* 左側：第二層小分類（手機版） */}
+        {!isDesktop ? (
+          <ScrollView
+            style={styles.sidebar}
+            contentContainerStyle={styles.sidebarContent}
+            showsVerticalScrollIndicator={false}
+          >
           <TouchableOpacity
             style={[styles.sideRow, !rootId && styles.sideRowActive]}
             onPress={() => chooseRoot(null)}
@@ -346,48 +586,57 @@ export default function WardrobeScreen() {
             <Text style={styles.sideAddText}>＋ 新增</Text>
           </TouchableOpacity>
         </ScrollView>
+        ) : null}
 
         {/* 右側：第三層瓷磚 + 物品網格 */}
         <View style={styles.pane}>
-          <View style={styles.paneHead}>
-            <TouchableOpacity
-              style={styles.crumb}
-              onPress={() => setLeafKey(null)}
-              disabled={!leafKey}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.crumbText} numberOfLines={1}>
-                {selectedRoot ? selectedRoot.label : "全部"}
-                {leafKey ? ` / ${labelOf(leafKey)}` : ""}
-              </Text>
-            </TouchableOpacity>
-            <View style={styles.paneFilters}>
+          <View style={[styles.paneHead, isDesktop && styles.paneHeadDesktop]}>
+            {isDesktop ? (
+              <Text style={styles.paneCount}>{visibleItems.length} 件</Text>
+            ) : (
               <TouchableOpacity
-                style={styles.insightBtn}
-                onPress={() => router.push("/insights")}
-                activeOpacity={0.8}
-                accessibilityLabel="衣櫃統計"
+                style={styles.crumb}
+                onPress={() => setLeafKey(null)}
+                disabled={!leafKey}
+                activeOpacity={0.7}
               >
-                <BarChart3 size={15} color={colors.sub} strokeWidth={2} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.filterBtn,
-                  brandFilter && styles.filterBtnActive,
-                ]}
-                onPress={() => setBrandOpen(true)}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[
-                    styles.filterText,
-                    brandFilter && styles.filterTextActive,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {brandFilter || "品牌 ▼"}
+                <Text style={styles.crumbText} numberOfLines={1}>
+                  {selectedRoot ? selectedRoot.label : "全部"}
+                  {leafKey ? ` / ${labelOf(leafKey)}` : ""}
                 </Text>
               </TouchableOpacity>
+            )}
+            <View style={styles.paneFilters}>
+              {!isDesktop ? (
+                <>
+                  <TouchableOpacity
+                    style={styles.insightBtn}
+                    onPress={() => router.push("/insights")}
+                    activeOpacity={0.8}
+                    accessibilityLabel="衣櫃統計"
+                  >
+                    <BarChart3 size={15} color={colors.sub} strokeWidth={2} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.filterBtn,
+                      brandFilter && styles.filterBtnActive,
+                    ]}
+                    onPress={() => setBrandOpen(true)}
+                    activeOpacity={0.8}
+                  >
+                    <Text
+                      style={[
+                        styles.filterText,
+                        brandFilter && styles.filterTextActive,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {brandFilter || "品牌 ▼"}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
               {showFilter ? (
                 <TouchableOpacity
                   style={[
@@ -411,7 +660,7 @@ export default function WardrobeScreen() {
             </View>
           </View>
 
-          {selectedRoot && root && root.children.length > 0 ? (
+          {!isDesktop && selectedRoot && root && root.children.length > 0 ? (
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -493,8 +742,11 @@ export default function WardrobeScreen() {
               key={numColumns}
               numColumns={numColumns}
               keyExtractor={(i) => String(i.id)}
-              contentContainerStyle={styles.grid}
-              columnWrapperStyle={{ gap: 12 }}
+              contentContainerStyle={[
+                styles.grid,
+                isDesktop && styles.gridDesktop,
+              ]}
+              columnWrapperStyle={{ gap: gridGap }}
               refreshControl={
                 <RefreshControl
                   refreshing={refreshing}
@@ -538,12 +790,12 @@ export default function WardrobeScreen() {
               }
               renderItem={({ item }) => (
                 <TouchableOpacity
-                  style={styles.card}
+                  style={[styles.card, { maxWidth: cardMaxWidth }]}
                   onPress={() => router.push(`/item/${item.id}`)}
                   activeOpacity={0.85}
                 >
                   <View
-                    style={styles.cardImg}
+                    style={[styles.cardImg, isDesktop && styles.cardImgDesktop]}
                     accessible
                     accessibilityLabel="項目圖片"
                   >
@@ -564,29 +816,51 @@ export default function WardrobeScreen() {
                     )}
                   </View>
                   <View style={styles.cardBody}>
-                    <Text numberOfLines={1} style={styles.cardTitle}>
-                      {item.name || "未命名"}
-                    </Text>
-                    {item.brand ? (
-                      <Text numberOfLines={1} style={styles.cardBrand}>
-                        {item.brand}
-                      </Text>
-                    ) : null}
-                    {item.wear_count > 0 ? (
-                      <Text style={styles.cardMeta} numberOfLines={1}>
-                        {fullLabelOf(item.category)}
-                        {` · ${usageLabel(item.item_type)} `}
-                        {item.wear_count}
-                        {" 次"}
-                      </Text>
-                    ) : (
-                      <View style={styles.wornBadge}>
-                        <Text style={styles.wornBadgeText}>
-                          {item.item_type === "clothes"
-                            ? "還沒穿過"
-                            : "還沒用過"}
+                    {isDesktop ? (
+                      <>
+                        <Text numberOfLines={1} style={styles.cardTitle}>
+                          {desktopItemTitle(item)}
                         </Text>
-                      </View>
+                        <Text numberOfLines={1} style={styles.cardMetaDesktop}>
+                          {[
+                            item.brand,
+                            item.wear_count > 0
+                              ? `${usageLabel(item.item_type)} ${item.wear_count} 次`
+                              : item.item_type === "clothes"
+                              ? "還沒穿過"
+                              : "還沒用過",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </Text>
+                      </>
+                    ) : (
+                      <>
+                        <Text numberOfLines={1} style={styles.cardTitle}>
+                          {item.name || "未命名"}
+                        </Text>
+                        {item.brand ? (
+                          <Text numberOfLines={1} style={styles.cardBrand}>
+                            {item.brand}
+                          </Text>
+                        ) : null}
+                        {item.wear_count > 0 ? (
+                          <Text style={styles.cardMeta} numberOfLines={1}>
+                            {fullLabelOf(item.category)}
+                            {` · ${usageLabel(item.item_type)} `}
+                            {item.wear_count}
+                            {" 次"}
+                          </Text>
+                        ) : (
+                          <View style={styles.wornBadge}>
+                            <Text style={styles.wornBadgeText}>
+                              {item.item_type === "clothes"
+                                ? "還沒穿過"
+                                : "還沒用過"}
+                            </Text>
+                          </View>
+                        )}
+                      </>
                     )}
                   </View>
                 </TouchableOpacity>
@@ -930,6 +1204,20 @@ const styles = themedStyles((colors) => StyleSheet.create({
     paddingBottom: 2,
     backgroundColor: colors.bg,
   },
+  headerDesktop: { paddingTop: 26, paddingHorizontal: 0 },
+  headerTopDesktop: {
+    alignItems: "center",
+    marginBottom: 0,
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  headerTitleRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 10,
+    flexShrink: 0,
+  },
+  headerCount: { fontSize: 12, color: colors.sub, marginTop: 0 },
   headerTop: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -938,7 +1226,33 @@ const styles = themedStyles((colors) => StyleSheet.create({
   },
   greeting: { ...type.display, color: colors.text },
   sub: { ...type.caption, color: colors.sub, marginTop: 4 },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 7 },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    flexShrink: 0,
+  },
+  searchBox: {
+    width: 240,
+    height: 38,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    flexShrink: 0,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 11,
+    color: colors.text,
+    paddingVertical: 0,
+  },
   guideBtn: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -976,10 +1290,85 @@ const styles = themedStyles((colors) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  segmentDesktop: {
+    alignSelf: "flex-start",
+    marginHorizontal: 0,
+    marginTop: 14,
+    height: 44,
+    padding: 3,
+  },
+  segmentWeb: {
+    alignSelf: "flex-start",
+    width: "100%",
+    maxWidth: 408,
+  },
+  segmentItemDesktop: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 100,
+    width: 100,
+    height: 38,
+    paddingVertical: 0,
+  },
   segmentItemActive: { backgroundColor: colors.primary },
   segmentText: { fontSize: 14, color: colors.sub, fontWeight: "600" },
   segmentTextActive: { color: "#fff", fontWeight: "700" },
   body: { flex: 1, flexDirection: "row", marginTop: 10 },
+  chipsBlock: { marginTop: 16, marginBottom: 4 },
+  chipsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  catChip: {
+    height: 40,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    paddingHorizontal: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  catChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  catChipText: { fontSize: 12, fontWeight: "600", color: colors.sub },
+  catChipTextActive: { color: "#fff", fontWeight: "800" },
+  catChipMore: { paddingLeft: 2, paddingRight: 2 },
+  catChipMoreText: { fontSize: 13, fontWeight: "800", color: colors.sub },
+  catChipAdd: { borderStyle: "dashed", backgroundColor: "transparent" },
+  catChipAddText: { fontSize: 12, fontWeight: "700", color: colors.sub },
+  leafChipsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 10,
+  },
+  leafChip: {
+    height: 32,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  leafChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  leafChipText: { fontSize: 11, fontWeight: "600", color: colors.sub },
+  leafChipTextActive: { color: "#fff", fontWeight: "700" },
+  leafChipMoreText: { fontSize: 11, fontWeight: "800", color: colors.sub },
+  leafChipAdd: {
+    borderStyle: "dashed",
+    backgroundColor: "transparent",
+    width: 38,
+    paddingHorizontal: 0,
+  },
+  leafChipAddText: { fontSize: 13, color: colors.sub, fontWeight: "700" },
   sidebar: {
     width: 100,
     flexGrow: 0,
@@ -1009,6 +1398,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
   sideAdd: { paddingVertical: 14, paddingLeft: 14 },
   sideAddText: { fontSize: 13, color: colors.sub, fontWeight: "600" },
   pane: { flex: 1 },
+  paneCount: { fontSize: 11, fontWeight: "600", color: colors.sub },
   paneHead: {
     flexDirection: "row",
     alignItems: "center",
@@ -1018,6 +1408,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 6,
   },
+  paneHeadDesktop: { paddingHorizontal: 0, paddingTop: 14, paddingBottom: 8 },
   crumb: { flex: 1 },
   crumbText: { ...type.heading, fontSize: 15, color: colors.text },
   paneFilters: {
@@ -1291,7 +1682,8 @@ const styles = themedStyles((colors) => StyleSheet.create({
   errorText: { color: colors.danger, flex: 1, fontSize: 13 },
   retry: { color: colors.text, fontWeight: "700", fontSize: 13 },
   grid: { paddingHorizontal: 14, paddingBottom: 40, gap: 18 },
-  card: { width: "48%", backgroundColor: "transparent" },
+  gridDesktop: { paddingHorizontal: 0, gap: 16 },
+  card: { flex: 1, backgroundColor: "transparent" },
   cardImg: {
     width: "100%",
     aspectRatio: 1,
@@ -1299,6 +1691,10 @@ const styles = themedStyles((colors) => StyleSheet.create({
     borderRadius: radius.lg,
     alignItems: "center",
     justifyContent: "center",
+  },
+  cardImgDesktop: {
+    aspectRatio: 3 / 4,
+    borderRadius: 16,
   },
   cardIcon: { fontSize: 40 },
   cardPhoto: { width: "100%", height: "100%" },
@@ -1320,6 +1716,12 @@ const styles = themedStyles((colors) => StyleSheet.create({
     fontSize: 11,
     lineHeight: 17,
     marginTop: 3,
+  },
+  cardMetaDesktop: {
+    color: colors.sub,
+    fontSize: 10.5,
+    lineHeight: 16,
+    marginTop: 2,
   },
   wornBadge: {
     alignSelf: "flex-start",

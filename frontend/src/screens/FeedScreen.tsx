@@ -15,7 +15,6 @@ import {View,
   Image,
   Modal,
   Pressable,
-  useWindowDimensions,
   Platform,
   NativeSyntheticEvent,
   NativeScrollEvent,
@@ -52,7 +51,7 @@ import FeedFilterSheet, {
   filterCount,
   filterKey,
 } from "../components/FeedFilterSheet";
-import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
+import { useResponsive } from "../responsive";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 type Scope = "discover" | "following";
@@ -93,7 +92,8 @@ const PASTELS = [
 
 const CARD_HEIGHTS = [230, 205, 245, 215, 258, 225];
 
-function coverHeight(outfit: Outfit): number {
+function coverHeight(outfit: Outfit, width?: number): number {
+  if (width) return (width * 5) / 4;
   return CARD_HEIGHTS[outfit.id % CARD_HEIGHTS.length];
 }
 
@@ -141,6 +141,7 @@ function filtersToLabels(filters: FeedFilterState): string[] {
 function FeedCard({
   outfit,
   width,
+  height,
   saved,
   onOpen,
   onLike,
@@ -148,6 +149,7 @@ function FeedCard({
 }: {
   outfit: Outfit;
   width: number;
+  height?: number;
   saved: boolean;
   onOpen: () => void;
   onLike: () => void;
@@ -170,7 +172,7 @@ function FeedCard({
           style={[
             styles.cover,
             {
-              height: coverHeight(outfit),
+              height: height ?? coverHeight(outfit),
               backgroundColor: PASTELS[outfit.id % PASTELS.length],
             },
           ]}
@@ -256,14 +258,21 @@ export default function FeedScreen() {
 
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [query, setQuery] = useState("");
   const [savedFilter, setSavedFilter] = useState<FeedFilterState | null>(null);
 
-  const { width } = useWindowDimensions();
-  const frame = Math.min(width, PHONE_MAX_WIDTH);
-  const cardW = (frame - 32 - 12) / 2;
+  const { isDesktop, contentWidth } = useResponsive();
+  const gridGap = isDesktop ? 16 : 12;
+  const columnCount = isDesktop
+    ? Math.max(2, Math.floor((contentWidth + gridGap) / (210 + gridGap)))
+    : 2;
+  const cardW = isDesktop
+    ? (contentWidth - gridGap * (columnCount - 1)) / columnCount
+    : (contentWidth - 32 - gridGap * (columnCount - 1)) / columnCount;
+  const desktopCardHeight = (cardW * 5) / 4;
 
   useEffect(() => {
     let cancelled = false;
@@ -613,17 +622,51 @@ export default function FeedScreen() {
   const facetCount = filterCount(filters);
   const savedMatches =
     !!savedFilter && filterKey(savedFilter) === filterKey(filters);
+  const formatLabel =
+    format === "all"
+      ? "全部類型"
+      : FORMAT_TABS.find((tab) => tab.key === format)?.label ?? "全部類型";
+  const scopeTabs = (
+    <>
+      {(
+        [
+          { key: "discover", label: "探索" },
+          { key: "following", label: "追蹤中" },
+        ] as { key: Scope; label: string }[]
+      ).map((tab) => {
+        const active = scope === tab.key;
+        return (
+          <TouchableOpacity
+            key={tab.key}
+            style={[styles.segmentItem, active && styles.segmentItemActive]}
+            onPress={() => switchScope(tab.key)}
+            activeOpacity={0.85}
+          >
+            <Text
+              style={[styles.segmentText, active && styles.segmentTextActive]}
+            >
+              {tab.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </>
+  );
 
   const columns = useMemo(() => {
-    const cols: Outfit[][] = [[], []];
-    const heights = [0, 0];
+    const cols: Outfit[][] = Array.from({ length: columnCount }, () => []);
+    const heights = Array.from({ length: columnCount }, () => 0);
     items.forEach((outfit) => {
-      const column = heights[0] <= heights[1] ? 0 : 1;
+      let column = 0;
+      for (let i = 1; i < heights.length; i += 1) {
+        if (heights[i] < heights[column]) column = i;
+      }
       cols[column].push(outfit);
-      heights[column] += coverHeight(outfit) + 96;
+      heights[column] +=
+        (isDesktop ? desktopCardHeight : coverHeight(outfit)) + 96;
     });
     return cols;
-  }, [items]);
+  }, [items, columnCount, isDesktop, desktopCardHeight]);
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const { layoutMeasurement, contentOffset, contentSize } =
@@ -662,7 +705,10 @@ export default function FeedScreen() {
     <>
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          isDesktop && styles.contentDesktop,
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -682,14 +728,30 @@ export default function FeedScreen() {
             <Text style={styles.title}>動態</Text>
             <Text style={styles.sub}>看看別人今天穿什麼，也分享你的</Text>
           </View>
-          <TouchableOpacity
-            style={styles.searchBtn}
-            onPress={() => setSearchOpen((value) => !value)}
-            activeOpacity={0.8}
-            accessibilityLabel="搜尋"
-          >
-            <Search size={19} color={colors.text} strokeWidth={2} />
-          </TouchableOpacity>
+          {isDesktop ? (
+            <View style={styles.headerRight}>
+              <View style={[styles.segment, styles.segmentDesktop]}>
+                {scopeTabs}
+              </View>
+              <TouchableOpacity
+                style={styles.searchBtn}
+                onPress={() => setSearchOpen((value) => !value)}
+                activeOpacity={0.8}
+                accessibilityLabel="搜尋"
+              >
+                <Search size={19} color={colors.text} strokeWidth={2} />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={styles.searchBtn}
+              onPress={() => setSearchOpen((value) => !value)}
+              activeOpacity={0.8}
+              accessibilityLabel="搜尋"
+            >
+              <Search size={19} color={colors.text} strokeWidth={2} />
+            </TouchableOpacity>
+          )}
         </View>
 
         {searchOpen ? (
@@ -713,119 +775,139 @@ export default function FeedScreen() {
           </View>
         ) : null}
 
-        <View style={styles.segment}>
-          {(
-            [
-              { key: "discover", label: "探索" },
-              { key: "following", label: "追蹤中" },
-            ] as { key: Scope; label: string }[]
-          ).map((tab) => {
-            const active = scope === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                style={[styles.segmentItem, active && styles.segmentItemActive]}
-                onPress={() => switchScope(tab.key)}
-                activeOpacity={0.85}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    active && styles.segmentTextActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        {!isDesktop ? (
+          <View style={styles.segment}>{scopeTabs}</View>
+        ) : null}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.domainChips}
-        >
-          {DOMAIN_TABS.map((tab) => {
-            const active = domain === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                style={[styles.domainChip, active && styles.domainChipActive]}
-                onPress={() => switchDomain(tab.key)}
-                activeOpacity={0.85}
-              >
-                <Text
-                  style={[
-                    styles.domainText,
-                    active && styles.domainTextActive,
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        <View style={styles.toolbar}>
-          <TouchableOpacity
-            style={[
-              styles.filterBtn,
-              facetCount > 0 && styles.filterBtnActive,
-            ]}
-            onPress={() => setFilterOpen(true)}
-            activeOpacity={0.85}
+        <View style={isDesktop ? styles.filtersRow : undefined}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={isDesktop ? styles.domainScrollDesktop : undefined}
+            contentContainerStyle={styles.domainChips}
           >
-            <SlidersHorizontal size={14} color={colors.text} strokeWidth={2} />
-            <Text style={styles.filterText}>篩選</Text>
-            {facetCount > 0 ? (
-              <View style={styles.filterBadge}>
-                <Text style={styles.filterBadgeText}>{facetCount}</Text>
-              </View>
-            ) : null}
-          </TouchableOpacity>
-
-          <View style={styles.formatTabs}>
-            {FORMAT_TABS.map((tab) => {
-              const active = format === tab.key;
+            {DOMAIN_TABS.map((tab) => {
+              const active = domain === tab.key;
               return (
                 <TouchableOpacity
                   key={tab.key}
-                  style={styles.formatTab}
-                  onPress={() => switchFormat(tab.key)}
-                  activeOpacity={0.8}
+                  style={[styles.domainChip, active && styles.domainChipActive]}
+                  onPress={() => switchDomain(tab.key)}
+                  activeOpacity={0.85}
                 >
                   <Text
                     style={[
-                      styles.formatText,
-                      active && styles.formatTextActive,
+                      styles.domainText,
+                      active && styles.domainTextActive,
                     ]}
                   >
                     {tab.label}
                   </Text>
-                  <View
-                    style={[
-                      styles.formatLine,
-                      active && styles.formatLineActive,
-                    ]}
-                  />
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
 
-          <TouchableOpacity
-            style={styles.sortBtn}
-            onPress={() => setSortOpen(true)}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.sortText}>
-              {sort === "latest" ? "最新" : "最熱"}
-            </Text>
-            <ChevronDown size={13} color={colors.sub} />
-          </TouchableOpacity>
+          {isDesktop ? (
+            <View style={styles.desktopControls}>
+              <TouchableOpacity
+                style={styles.selectBtn}
+                onPress={() => setFormatOpen(true)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.selectText}>{formatLabel}</Text>
+                <ChevronDown size={13} color={colors.sub} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.selectBtn}
+                onPress={() => setSortOpen(true)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.selectText}>
+                  {sort === "latest" ? "最新" : "最熱"}
+                </Text>
+                <ChevronDown size={13} color={colors.sub} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.filterBtn,
+                  facetCount > 0 && styles.filterBtnActive,
+                ]}
+                onPress={() => setFilterOpen(true)}
+                activeOpacity={0.85}
+              >
+                <SlidersHorizontal size={14} color={colors.text} strokeWidth={2} />
+                <Text style={styles.filterText}>篩選</Text>
+                {facetCount > 0 ? (
+                  <View style={styles.filterBadge}>
+                    <Text style={styles.filterBadgeText}>{facetCount}</Text>
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
+
+        {!isDesktop ? (
+          <View style={styles.toolbar}>
+            <TouchableOpacity
+              style={[
+                styles.filterBtn,
+                facetCount > 0 && styles.filterBtnActive,
+              ]}
+              onPress={() => setFilterOpen(true)}
+              activeOpacity={0.85}
+            >
+              <SlidersHorizontal size={14} color={colors.text} strokeWidth={2} />
+              <Text style={styles.filterText}>篩選</Text>
+              {facetCount > 0 ? (
+                <View style={styles.filterBadge}>
+                  <Text style={styles.filterBadgeText}>{facetCount}</Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+
+            <View style={styles.formatTabs}>
+              {FORMAT_TABS.map((tab) => {
+                const active = format === tab.key;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    style={styles.formatTab}
+                    onPress={() => switchFormat(tab.key)}
+                    activeOpacity={0.8}
+                  >
+                    <Text
+                      style={[
+                        styles.formatText,
+                        active && styles.formatTextActive,
+                      ]}
+                    >
+                      {tab.label}
+                    </Text>
+                    <View
+                      style={[
+                        styles.formatLine,
+                        active && styles.formatLineActive,
+                      ]}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <TouchableOpacity
+              style={styles.sortBtn}
+              onPress={() => setSortOpen(true)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.sortText}>
+                {sort === "latest" ? "最新" : "最熱"}
+              </Text>
+              <ChevronDown size={13} color={colors.sub} />
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {activeChips.length > 0 ? (
           <View style={styles.activeRow}>
@@ -914,14 +996,15 @@ export default function FeedScreen() {
         ) : items.length === 0 ? (
           renderEmpty()
         ) : (
-          <View style={styles.masonry}>
+          <View style={[styles.masonry, { gap: gridGap }]}>
             {columns.map((column, columnIndex) => (
-              <View key={columnIndex} style={styles.column}>
+              <View key={columnIndex} style={[styles.column, { gap: gridGap }]}>
                 {column.map((outfit) => (
                   <FeedCard
                     key={outfit.id}
                     outfit={outfit}
                     width={cardW}
+                    height={isDesktop ? desktopCardHeight : undefined}
                     saved={savedMap.has(outfit.id)}
                     onOpen={() => router.push(`/outfit/${outfit.id}`)}
                     onLike={() => void toggleLike(outfit)}
@@ -990,6 +1073,45 @@ export default function FeedScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <Modal
+        visible={formatOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFormatOpen(false)}
+      >
+        <Pressable
+          style={styles.sortBackdrop}
+          onPress={() => setFormatOpen(false)}
+        >
+          <Pressable style={styles.sortCard} onPress={() => {}}>
+            <Text style={styles.sortTitle}>內容類型</Text>
+            {FORMAT_TABS.map((option) => (
+              <TouchableOpacity
+                key={option.key}
+                style={styles.sortOption}
+                onPress={() => {
+                  switchFormat(option.key);
+                  setFormatOpen(false);
+                }}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.sortOptionText,
+                    format === option.key && styles.sortOptionActive,
+                  ]}
+                >
+                  {option.label}
+                </Text>
+                {format === option.key ? (
+                  <Check size={16} color={colors.text} />
+                ) : null}
+              </TouchableOpacity>
+            ))}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </>
   );
 }
@@ -1001,12 +1123,49 @@ const styles = themedStyles((colors) => StyleSheet.create({
     paddingTop: Platform.OS === "web" ? 20 : 14,
     paddingBottom: 36,
   },
+  contentDesktop: { paddingHorizontal: 0, paddingTop: 24 },
   header: {
     flexDirection: "row",
     alignItems: "flex-start",
     paddingHorizontal: 2,
     paddingBottom: 12,
   },
+  headerRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  segmentDesktop: {
+    width: 220,
+    marginBottom: 0,
+    height: 44,
+    padding: 3,
+  },
+  filtersRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 12,
+  },
+  domainScrollDesktop: { flex: 1 },
+  desktopControls: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
+  },
+  selectBtn: {
+    height: 38,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  selectText: { fontSize: 11, fontWeight: "700", color: colors.text },
   title: { ...type.display, color: colors.text },
   sub: { ...type.caption, color: colors.sub, marginTop: 5 },
   searchBtn: {

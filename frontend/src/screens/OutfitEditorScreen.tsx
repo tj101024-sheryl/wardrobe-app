@@ -11,7 +11,6 @@ import {View,
   Modal,
   Pressable,
   Switch,
-  useWindowDimensions,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { File } from "expo-file-system";
@@ -54,7 +53,7 @@ import {
   defaultTransform,
   transformsFromOutfit,
 } from "../components/OutfitCanvas";
-import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
+import { useResponsive } from "../responsive";
 import { syncOutfitReminders } from "../notifications";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
@@ -165,8 +164,8 @@ export default function OutfitEditorScreen() {
   // 「記錄這天」進來時，先找當天既有紀錄，避免一天建立兩筆。
   // 「另外發佈教學 / 影片」維持原本建立新貼文的行為。
   const loadByDate = !initialId && !params.content;
-  const { width } = useWindowDimensions();
-  const frame = Math.min(width, PHONE_MAX_WIDTH);
+  const { contentWidth } = useResponsive();
+  const frame = Math.min(contentWidth, 1000);
 
   const [dateStr, setDateStr] = useState(initialDate);
   const [recordId, setRecordId] = useState<number | null>(initialId);
@@ -339,7 +338,7 @@ export default function OutfitEditorScreen() {
     .map((id) => byId.get(id))
     .filter((i): i is Item => !!i);
 
-  const canvasSize = Math.min(frame - 36, 380);
+  const canvasSize = Math.min(frame - 36, 520);
   const selectedItems = useMemo(
     () =>
       selected

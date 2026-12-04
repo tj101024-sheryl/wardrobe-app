@@ -5,7 +5,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from "react-native";
 import {
@@ -18,6 +17,7 @@ import {
 import {
   DayState,
   RecordIndex,
+  dayItems,
   dayPhoto,
   dayState,
   recordFor,
@@ -25,10 +25,12 @@ import {
   weekLabel,
 } from "../album";
 import { WEEKDAY_LABELS, monthGrid, parseYmd, ymd } from "../date";
-import { OutfitTab, fullUrl } from "../types";
+import { OutfitTab, Item, fullUrl } from "../types";
+import { ItemThumb } from "./ItemThumb";
+import { useResponsive } from "../responsive";
 import { colors, themedStyles } from "../theme";
 
-const FRAME_MAX = 430;
+const FRAME_MAX = 820;
 const CARD_MARGIN = 12;
 const CARD_PADDING = 8;
 const GRID_GAP = 3;
@@ -40,10 +42,14 @@ type CellProps = {
   state: DayState;
   selected: boolean;
   photo: string | null;
+  items: Item[];
+  today: string;
   loading: boolean;
   width: number;
   height: number;
   mode: OutfitTab;
+  radius: number;
+  desktop: boolean;
   onSelect: (date: string) => void;
   onCreate: (date: string) => void;
 };
@@ -53,10 +59,14 @@ function DayCell({
   state,
   selected,
   photo,
+  items,
+  today,
   loading,
   width,
   height,
   mode,
+  radius,
+  desktop,
   onSelect,
   onCreate,
 }: CellProps) {
@@ -68,6 +78,7 @@ function DayCell({
   const isFuture = state === "future";
   const showSkeleton = loading;
   const disabled = isFuture || showSkeleton;
+  const isToday = desktop && date === today && state === "empty";
   const label = `${dayNumber} 日，${
     state === "photo"
       ? "已記錄照片"
@@ -85,22 +96,24 @@ function DayCell({
       disabled={disabled}
       hitSlop={4}
       onPress={() => {
-        if (state === "empty") onCreate(date);
+        if (!desktop && state === "empty") onCreate(date);
         else onSelect(date);
       }}
       style={[
         styles.cell,
-        { width, height },
+        { width, height, borderRadius: radius },
+        isToday && styles.cellToday,
         state === "itemsOnly" && styles.cellItems,
         state === "empty" && styles.cellEmpty,
         state === "future" && styles.cellFuture,
+        state === "future" && desktop && styles.cellFutureDesktop,
       ]}
     >
       {showSkeleton ? (
         <View style={styles.skeleton} />
       ) : state === "photo" && photo ? (
         <>
-          <View style={styles.photoWrap}>
+          <View style={[styles.photoWrap, { borderRadius: radius }]}>
             <Image
               source={{ uri: fullUrl(photo) }}
               style={StyleSheet.absoluteFill}
@@ -112,9 +125,34 @@ function DayCell({
           </View>
         </>
       ) : state === "itemsOnly" ? (
-        <View style={styles.cellCenter}>
-          <List size={16} color={colors.faint} strokeWidth={2.2} />
-        </View>
+        desktop ? (
+          mode === "outfit" ? (
+            <View style={[styles.collage, { borderRadius: radius }]}>
+              {items.slice(0, 4).map((item) => (
+                <ItemThumb
+                  key={item.id}
+                  item={item}
+                  size={width / 2 - 1}
+                  height={height / 2 - 1}
+                  rounded={0}
+                />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.cellCenter}>
+              <Text style={styles.cellItemsText} numberOfLines={2}>
+                {items
+                  .slice(0, 2)
+                  .map((item) => item.name || item.category || "化妝品")
+                  .join("、")}
+              </Text>
+            </View>
+          )
+        ) : (
+          <View style={styles.cellCenter}>
+            <List size={16} color={colors.faint} strokeWidth={2.2} />
+          </View>
+        )
       ) : state === "empty" ? (
         <View style={styles.cellCenter}>
           <Text style={styles.plus}>＋</Text>
@@ -131,7 +169,7 @@ function DayCell({
           style={[
             styles.dateText,
             state !== "photo" && { color: colors.sub },
-            isFuture && { color: colors.faint },
+            isFuture && { color: desktop ? "#66666b" : colors.faint },
           ]}
           numberOfLines={1}
         >
@@ -142,7 +180,10 @@ function DayCell({
       {selected ? (
         <View
           pointerEvents="none"
-          style={[styles.selectedRing, { borderColor: colors.text }]}
+          style={[
+            styles.selectedRing,
+            { borderColor: colors.text, borderRadius: radius + 2 },
+          ]}
         />
       ) : null}
     </Pressable>
@@ -161,6 +202,7 @@ type AlbumCardProps = {
   recordedCount: number;
   eligibleCount: number;
   canGoNext: boolean;
+  maxWidth?: number;
   onToggle: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -180,18 +222,21 @@ export default function AlbumCard({
   recordedCount,
   eligibleCount,
   canGoNext,
+  maxWidth,
   onToggle,
   onPrev,
   onNext,
   onSelect,
   onCreate,
 }: AlbumCardProps) {
-  const { width } = useWindowDimensions();
-  const frame = Math.min(width, FRAME_MAX);
-  const innerWidth = frame - CARD_MARGIN * 2 - CARD_PADDING * 2;
-  const cellWidth = (innerWidth - GRID_GAP * (COLUMNS - 1)) / COLUMNS;
-  const monthCellHeight = (cellWidth * 5) / 4;
-  const weekCellHeight = (cellWidth * 4) / 3;
+  const { contentWidth, isDesktop } = useResponsive();
+  const availableWidth = maxWidth ?? contentWidth;
+  const frame = Math.min(availableWidth, FRAME_MAX) - CARD_MARGIN * 2;
+  const gap = isDesktop ? 6 : GRID_GAP;
+  const innerWidth = frame - CARD_PADDING * 2;
+  const cellWidth = (innerWidth - gap * (COLUMNS - 1)) / COLUMNS;
+  const monthCellHeight = isDesktop ? 112 : (cellWidth * 5) / 4;
+  const weekCellHeight = isDesktop ? (cellWidth * 4) / 3 : (cellWidth * 4) / 3;
 
   const monthCells: (string | null)[] = monthGrid(
     monthCursor.getFullYear(),
@@ -200,7 +245,9 @@ export default function AlbumCard({
   const weekCells = weekDatesFrom(weekCursor).map((day) => ymd(day));
   const cells = expanded ? monthCells : weekCells;
   const title = expanded
-    ? `${monthCursor.getMonth() + 1} 月`
+    ? isDesktop
+      ? `${monthCursor.getFullYear()} 年 ${monthCursor.getMonth() + 1} 月`
+      : `${monthCursor.getMonth() + 1} 月`
     : weekLabel(weekCursor);
 
   const pan = useMemo(
@@ -233,7 +280,17 @@ export default function AlbumCard({
   );
 
   return (
-    <View style={styles.card} {...pan.panHandlers}>
+    <View
+      style={[
+        styles.card,
+        {
+          maxWidth: frame,
+          alignSelf: "center",
+          borderRadius: isDesktop ? 20 : 12,
+        },
+      ]}
+      {...pan.panHandlers}
+    >
       <View style={styles.titleRow}>
         <View style={styles.titleLeft}>
           <Pressable
@@ -258,7 +315,50 @@ export default function AlbumCard({
             <ChevronRight size={17} color={colors.text} strokeWidth={2.2} />
           </Pressable>
         </View>
-        {expanded ? (
+        {isDesktop ? (
+          <View style={styles.viewToggle}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: !expanded }}
+              onPress={() => {
+                if (expanded) onToggle();
+              }}
+              style={[
+                styles.viewToggleItem,
+                !expanded && styles.viewToggleItemActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.viewToggleText,
+                  !expanded && styles.viewToggleTextActive,
+                ]}
+              >
+                週
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: expanded }}
+              onPress={() => {
+                if (!expanded) onToggle();
+              }}
+              style={[
+                styles.viewToggleItem,
+                expanded && styles.viewToggleItemActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.viewToggleText,
+                  expanded && styles.viewToggleTextActive,
+                ]}
+              >
+                月
+              </Text>
+            </Pressable>
+          </View>
+        ) : expanded ? (
           <Text style={styles.titleStat}>
             已記錄 {recordedCount} / {eligibleCount} 天
           </Text>
@@ -266,7 +366,7 @@ export default function AlbumCard({
       </View>
 
       {!expanded ? (
-        <View style={styles.weekHeader}>
+        <View style={[styles.weekHeader, { gap }]}>
           {WEEKDAY_LABELS.map((label) => (
             <Text
               key={label}
@@ -278,9 +378,9 @@ export default function AlbumCard({
         </View>
       ) : null}
 
-      <View style={styles.grid}>
+      <View style={[styles.grid, { gap }]}>
         {rows.map((row, rowIndex) => (
-          <View key={`row-${rowIndex}`} style={styles.gridRow}>
+          <View key={`row-${rowIndex}`} style={[styles.gridRow, { gap }]}>
             {row.map((date, columnIndex) => {
               if (!date) {
                 return (
@@ -302,10 +402,14 @@ export default function AlbumCard({
                   state={state}
                   selected={date === selectedDate}
                   photo={dayPhoto(record, mode)}
+                  items={dayItems(record, mode)}
+                  today={today}
                   loading={loading}
                   width={cellWidth}
                   height={expanded ? monthCellHeight : weekCellHeight}
                   mode={mode}
+                  radius={isDesktop ? 12 : 5}
+                  desktop={isDesktop}
                   onSelect={onSelect}
                   onCreate={onCreate}
                 />
@@ -315,21 +419,23 @@ export default function AlbumCard({
         ))}
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={expanded ? "收起成本週" : "展開整個月"}
-        onPress={onToggle}
-        style={styles.handle}
-      >
-        {expanded ? (
-          <ChevronUp size={15} color={colors.sub} strokeWidth={2.2} />
-        ) : (
-          <ChevronDown size={15} color={colors.sub} strokeWidth={2.2} />
-        )}
-        <Text style={styles.handleText}>
-          {expanded ? "收起成本週" : "展開整個月"}
-        </Text>
-      </Pressable>
+      {!isDesktop ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={expanded ? "收起成本週" : "展開整個月"}
+          onPress={onToggle}
+          style={styles.handle}
+        >
+          {expanded ? (
+            <ChevronUp size={15} color={colors.sub} strokeWidth={2.2} />
+          ) : (
+            <ChevronDown size={15} color={colors.sub} strokeWidth={2.2} />
+          )}
+          <Text style={styles.handleText}>
+            {expanded ? "收起成本週" : "展開整個月"}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -379,6 +485,23 @@ const styles = themedStyles((colors) =>
       color: colors.sub,
       fontWeight: "500",
     },
+    viewToggle: {
+      flexDirection: "row",
+      backgroundColor: colors.chip,
+      borderRadius: 999,
+      padding: 3,
+      gap: 2,
+    },
+    viewToggleItem: {
+      width: 44,
+      height: 32,
+      borderRadius: 999,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    viewToggleItemActive: { backgroundColor: colors.primary },
+    viewToggleText: { fontSize: 11, fontWeight: "700", color: colors.sub },
+    viewToggleTextActive: { color: "#fff" },
     weekHeader: {
       flexDirection: "row",
       gap: GRID_GAP,
@@ -419,6 +542,20 @@ const styles = themedStyles((colors) =>
       borderColor: colors.border,
       opacity: 0.45,
     },
+    cellFutureDesktop: { opacity: 1 },
+    cellToday: {
+      borderWidth: 2,
+      borderStyle: "solid",
+      borderColor: colors.text,
+    },
+    collage: {
+      ...FILL,
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 2,
+      overflow: "hidden",
+      backgroundColor: colors.chip,
+    },
     photoWrap: {
       ...FILL,
       borderRadius: 5,
@@ -435,6 +572,13 @@ const styles = themedStyles((colors) =>
       ...FILL,
       alignItems: "center",
       justifyContent: "center",
+    },
+    cellItemsText: {
+      fontSize: 8.5,
+      lineHeight: 12,
+      color: colors.sub,
+      textAlign: "center",
+      paddingHorizontal: 4,
     },
     plus: {
       fontSize: 17,

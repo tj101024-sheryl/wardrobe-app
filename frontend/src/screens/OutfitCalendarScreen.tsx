@@ -4,7 +4,6 @@ import {View,
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  useWindowDimensions,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { http } from "../api";
@@ -13,7 +12,7 @@ import {
   monthGrid,
   ymd,
 } from "../date";
-import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
+import { useResponsive } from "../responsive";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 type CalendarDay = {
@@ -31,8 +30,8 @@ export default function OutfitCalendarScreen() {
   const [days, setDays] = useState<CalendarDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const { width } = useWindowDimensions();
-  const frame = Math.min(width, PHONE_MAX_WIDTH);
+  const { contentWidth } = useResponsive();
+  const frame = Math.min(contentWidth, 900);
   const cell = (frame - 36) / 7;
   const todayStr = ymd(new Date());
 

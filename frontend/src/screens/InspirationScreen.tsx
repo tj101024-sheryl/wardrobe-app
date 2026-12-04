@@ -17,7 +17,6 @@ import {ActivityIndicator,
   Text,
   TextInput,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
@@ -25,6 +24,7 @@ import { File } from "expo-file-system";
 import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import {
   Bookmark,
+  ChevronLeft,
   MoreHorizontal,
   Plus,
   Video,
@@ -52,6 +52,7 @@ import InspirationSaveSheet, {
   SaveEntry,
 } from "../components/InspirationSaveSheet";
 import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
+import { useResponsive } from "../responsive";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 const COVER_HEIGHTS = [196, 236, 214, 252, 182, 226];
@@ -123,9 +124,13 @@ export default function InspirationScreen() {
   const [organizeQueue, setOrganizeQueue] = useState<InspirationItem[]>([]);
   const [organizeIndex, setOrganizeIndex] = useState(0);
 
-  const { width } = useWindowDimensions();
-  const frame = Math.min(width, PHONE_MAX_WIDTH);
-  const columnWidth = (frame - 48) / 2;
+  const { isDesktop, contentWidth } = useResponsive();
+  const columnCount = isDesktop
+    ? Math.max(2, Math.floor((contentWidth + 16) / (190 + 16)))
+    : 2;
+  const columnWidth = isDesktop
+    ? (contentWidth - 16 * (columnCount - 1)) / columnCount
+    : (contentWidth - 48 - 12 * (columnCount - 1)) / columnCount;
 
   const load = useCallback(
     async (quiet = false) => {
@@ -186,6 +191,7 @@ export default function InspirationScreen() {
   const visibleSubs = moreSubs ? orderedSubs : orderedSubs.slice(0, 5);
   const effectiveSub =
     subFilter === "all" ||
+    subFilter === "inbox" ||
     INSPIRATION_SUBCATEGORIES[kind].some((row) => row.key === subFilter)
       ? subFilter
       : "all";
@@ -204,7 +210,12 @@ export default function InspirationScreen() {
     () =>
       kindItems.filter((item) => {
         const tag = tagFor(item, kind);
-        if (effectiveSub !== "all" && tag?.subcategory !== effectiveSub) {
+        if (effectiveSub === "inbox") {
+          if (item.status !== "inbox") return false;
+        } else if (
+          effectiveSub !== "all" &&
+          tag?.subcategory !== effectiveSub
+        ) {
           return false;
         }
         if (typeFilter !== "all" && item.content_type !== typeFilter) {
@@ -219,14 +230,15 @@ export default function InspirationScreen() {
   );
 
   const columns = useMemo(() => {
-    const left: InspirationItem[] = [];
-    const right: InspirationItem[] = [];
+    const buckets: InspirationItem[][] = Array.from(
+      { length: columnCount },
+      () => []
+    );
     filtered.forEach((item, index) => {
-      if (index % 2 === 0) left.push(item);
-      else right.push(item);
+      buckets[index % columnCount].push(item);
     });
-    return [left, right];
-  }, [filtered]);
+    return buckets;
+  }, [filtered, columnCount]);
 
   const currentOrganize = organizeQueue[organizeIndex] ?? null;
 
@@ -564,6 +576,7 @@ export default function InspirationScreen() {
     <View style={styles.container}>
       <Stack.Screen
         options={{
+          headerShown: !isDesktop,
           title,
           headerRight: () => (
             <TouchableOpacity
@@ -590,6 +603,50 @@ export default function InspirationScreen() {
           />
         }
       >
+        {isDesktop ? (
+          <View style={styles.dHeader}>
+            <TouchableOpacity
+              style={styles.dBack}
+              onPress={() => router.back()}
+              activeOpacity={0.8}
+            >
+              <ChevronLeft size={16} color={colors.text} strokeWidth={2.2} />
+              <Text style={styles.dBackText}>
+                回{kind === "outfit" ? "穿搭" : "妝容"}
+              </Text>
+            </TouchableOpacity>
+            <View style={styles.dHeaderMain}>
+              <Text style={styles.dTitle}>{title}</Text>
+              <View style={styles.dActions}>
+                <TextInput
+                  style={styles.dLinkInput}
+                  value={linkText}
+                  onChangeText={setLinkText}
+                  placeholder="貼上小紅書、IG、Threads 連結"
+                  placeholderTextColor={colors.faint}
+                  onSubmitEditing={() => void openPreview()}
+                />
+                <TouchableOpacity
+                  style={styles.dPrimary}
+                  onPress={() => void openPreview()}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.dPrimaryText}>儲存連結</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.dSecondary}
+                  onPress={() => void pickUploads()}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.dSecondaryText}>上傳圖片</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+            {linkError ? (
+              <Text style={styles.dLinkError}>{linkError}</Text>
+            ) : null}
+          </View>
+        ) : null}
         {error ? (
           <View style={styles.errorBox}>
             <Text style={styles.errorText}>{error}</Text>
@@ -620,7 +677,10 @@ export default function InspirationScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.subRow}
+              contentContainerStyle={[
+                styles.subRow,
+                isDesktop && styles.subRowDesktop,
+              ]}
             >
               <TouchableOpacity
                 style={[styles.subChip, effectiveSub === "all" && styles.subChipActive]}
@@ -634,6 +694,20 @@ export default function InspirationScreen() {
                   ]}
                 >
                   全部
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.subChip, effectiveSub === "inbox" && styles.subChipActive]}
+                onPress={() => setSubFilter("inbox")}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.subChipText,
+                    effectiveSub === "inbox" && styles.subChipTextActive,
+                  ]}
+                >
+                  待整理
                 </Text>
               </TouchableOpacity>
               {visibleSubs.map((row) => {
@@ -745,11 +819,11 @@ export default function InspirationScreen() {
                 </TouchableOpacity>
               </View>
             ) : (
-              <View style={styles.grid}>
+              <View style={[styles.grid, isDesktop && styles.gridDesktop]}>
                 {columns.map((column, columnIndex) => (
                   <View
                     key={columnIndex}
-                    style={{ width: columnWidth, gap: 12 }}
+                    style={{ width: columnWidth, gap: isDesktop ? 16 : 12 }}
                   >
                     {column.map((item) => (
                       <InspirationCard
@@ -757,6 +831,7 @@ export default function InspirationScreen() {
                         item={item}
                         kind={kind}
                         width={columnWidth}
+                        desktop={isDesktop}
                         onOpen={() => openView(item)}
                         onMenu={() => openMenu(item)}
                       />
@@ -1229,12 +1304,14 @@ function InspirationCard({
   item,
   kind,
   width,
+  desktop = false,
   onOpen,
   onMenu,
 }: {
   item: InspirationItem;
   kind: InspirationKind;
   width: number;
+  desktop?: boolean;
   onOpen: () => void;
   onMenu: () => void;
 }) {
@@ -1244,7 +1321,9 @@ function InspirationCard({
     item.source_type === "feed" && item.creator_name
       ? `動態 · ${item.creator_name}`
       : INSPIRATION_SOURCE_LABEL[item.source_type];
-  const height = COVER_HEIGHTS[item.id % COVER_HEIGHTS.length];
+  const height = desktop
+    ? (width * 4) / 3
+    : COVER_HEIGHTS[item.id % COVER_HEIGHTS.length];
   const deleted = item.status === "source_deleted";
   const meta = item.status === "inbox"
     ? `待整理 · ${INSPIRATION_CONTENT_LABEL[item.content_type]}`
@@ -1367,8 +1446,65 @@ function EmptyLibrary({
 
 const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  dHeader: { marginBottom: 14 },
+  dBack: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    alignSelf: "flex-start",
+    height: 36,
+  },
+  dBackText: { fontSize: 12, fontWeight: "700", color: colors.text },
+  dHeaderMain: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 20,
+    flexWrap: "wrap",
+    marginTop: 4,
+  },
+  dTitle: { fontSize: 30, fontWeight: "900", color: colors.text },
+  dActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flexWrap: "wrap",
+  },
+  dLinkInput: {
+    width: 320,
+    height: 44,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    paddingHorizontal: 16,
+    fontSize: 12,
+    color: colors.text,
+  },
+  dPrimary: {
+    height: 44,
+    borderRadius: radius.full,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dPrimaryText: { fontSize: 12, fontWeight: "800", color: "#fff" },
+  dSecondary: {
+    height: 44,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    paddingHorizontal: 20,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dSecondaryText: { fontSize: 12, fontWeight: "700", color: colors.text },
+  dLinkError: { fontSize: 10, color: colors.danger, marginTop: 6 },
   headerPlus: { paddingHorizontal: 6, paddingVertical: 4 },
   subRow: { gap: 7, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 4 },
+  subRowDesktop: { paddingHorizontal: 0, paddingTop: 4 },
   subChip: {
     borderWidth: 1,
     borderColor: colors.border,
@@ -1433,6 +1569,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
     gap: 12,
     paddingHorizontal: 18,
   },
+  gridDesktop: { paddingHorizontal: 0, gap: 16 },
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,

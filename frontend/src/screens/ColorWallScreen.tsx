@@ -5,7 +5,6 @@ import {View,
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  useWindowDimensions,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { http } from "../api";
@@ -19,7 +18,7 @@ import {
 import { ItemThumb } from "../components/ItemThumb";
 import { OutfitPreview } from "../components/OutfitCanvas";
 import ColorWheel from "../components/ColorWheel";
-import { PHONE_MAX_WIDTH } from "../components/PhoneFrame";
+import { useResponsive } from "../responsive";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 const EMPTY_ITEMS: Item[] = [];
@@ -31,8 +30,8 @@ const DEFAULT_PALETTE: ColorPaletteEntry[] = COLOR_FAMILIES.map((swatch) => ({
 
 export default function ColorWallScreen() {
   useThemeRefresh();
-  const { width } = useWindowDimensions();
-  const frame = Math.min(width, PHONE_MAX_WIDTH);
+  const { contentWidth } = useResponsive();
+  const frame = Math.min(contentWidth, 900);
   const contentW = frame - 36;
   const gap = 8;
   const swatchW = Math.floor((contentW - gap * 5) / 6) - 1;
