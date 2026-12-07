@@ -696,20 +696,25 @@ export default function InspirationScreen() {
                   全部
                 </Text>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.subChip, effectiveSub === "inbox" && styles.subChipActive]}
-                onPress={() => setSubFilter("inbox")}
-                activeOpacity={0.8}
-              >
-                <Text
+              {isDesktop ? (
+                <TouchableOpacity
                   style={[
-                    styles.subChipText,
-                    effectiveSub === "inbox" && styles.subChipTextActive,
+                    styles.subChip,
+                    effectiveSub === "inbox" && styles.subChipActive,
                   ]}
+                  onPress={() => setSubFilter("inbox")}
+                  activeOpacity={0.8}
                 >
-                  待整理
-                </Text>
-              </TouchableOpacity>
+                  <Text
+                    style={[
+                      styles.subChipText,
+                      effectiveSub === "inbox" && styles.subChipTextActive,
+                    ]}
+                  >
+                    待整理
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
               {visibleSubs.map((row) => {
                 const active = effectiveSub === row.key;
                 return (
