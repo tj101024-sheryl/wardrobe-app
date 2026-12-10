@@ -339,7 +339,10 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
         {photo ? (
           <Image
             source={{ uri: fullUrl(photo) }}
-            style={styles.publicImage}
+            style={[
+              styles.publicImage,
+              isDesktop && styles.publicImageDesktop,
+            ]}
             resizeMode="contain"
           />
         ) : (
@@ -640,7 +643,8 @@ const styles = themedStyles((colors) => StyleSheet.create({
     justifyContent: "center",
   },
   iconEmoji: { fontSize: 64 },
-  publicImage: { width: "100%", aspectRatio: 3 / 4, backgroundColor: "#f0efec" },
+  publicImage: { width: "100%", aspectRatio: 1, backgroundColor: "#f0efec" },
+  publicImageDesktop: { aspectRatio: 3 / 4 },
   publicName: {
     fontSize: 20,
     fontWeight: "900",

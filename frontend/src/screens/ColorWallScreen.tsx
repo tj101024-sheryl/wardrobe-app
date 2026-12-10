@@ -6,7 +6,7 @@ import {View,
   ScrollView,
   ActivityIndicator,
 } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, Stack, useFocusEffect } from "expo-router";
 import { http } from "../api";
 import { CATEGORY_LABEL, ColorExplore, ColorPaletteEntry, Item, Preferences } from "../types";
 import {
@@ -30,13 +30,16 @@ const DEFAULT_PALETTE: ColorPaletteEntry[] = COLOR_FAMILIES.map((swatch) => ({
 
 export default function ColorWallScreen() {
   useThemeRefresh();
-  const { contentWidth } = useResponsive();
+  const { contentWidth, isDesktop } = useResponsive();
   const frame = Math.min(contentWidth, 900);
   const contentW = frame - 36;
   const gap = 8;
-  const swatchW = Math.floor((contentW - gap * 5) / 6) - 1;
-  const itemW = (contentW - gap * 2) / 3;
-  const outfitW = (contentW - gap) / 2;
+  const swatchW = isDesktop
+    ? Math.floor((236 - gap * 2) / 3)
+    : Math.floor((contentW - gap * 5) / 6) - 1;
+  const resultsW = isDesktop ? contentW - 260 : contentW;
+  const itemW = (resultsW - gap * 2) / 3;
+  const outfitW = (resultsW - gap) / 2;
 
   const [family, setFamily] = useState("beige");
   const [customHex, setCustomHex] = useState<string | null>(null);
@@ -217,9 +220,12 @@ export default function ColorWallScreen() {
       contentContainerStyle={{ padding: 18, paddingBottom: 44 }}
       scrollEnabled={!wheelDragging}
     >
+      <Stack.Screen options={{ headerShown: !isDesktop }} />
       <Text style={styles.title}>顏色牆</Text>
       <Text style={styles.sub}>先選一個顏色，再看這個顏色有哪些衣服與穿搭</Text>
 
+      <View style={[styles.body, isDesktop && styles.bodyDesktop]}>
+      <View style={[styles.paletteCol, isDesktop && styles.paletteColDesktop]}>
       <View style={styles.paletteHead}>
         <Text style={styles.paletteHint}>
           {editPalette
@@ -327,7 +333,9 @@ export default function ColorWallScreen() {
           />
         </View>
       ) : null}
+      </View>
 
+      <View style={[styles.resultsCol, isDesktop && styles.resultsColDesktop]}>
       <View style={styles.tabs}>
         <TouchableOpacity
           style={[styles.tab, tab === "items" && styles.tabActive]}
@@ -465,6 +473,8 @@ export default function ColorWallScreen() {
           )}
         </>
       )}
+      </View>
+      </View>
     </ScrollView>
   );
 }
@@ -483,6 +493,17 @@ const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   title: { ...type.display, color: colors.text },
   sub: { ...type.caption, color: colors.sub, marginTop: 5, lineHeight: 18 },
+  body: {},
+  bodyDesktop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 24,
+    marginTop: 18,
+  },
+  paletteCol: {},
+  paletteColDesktop: { width: 236, flexShrink: 0 },
+  resultsCol: {},
+  resultsColDesktop: { flex: 1, minWidth: 0 },
   paletteHead: {
     flexDirection: "row",
     alignItems: "center",

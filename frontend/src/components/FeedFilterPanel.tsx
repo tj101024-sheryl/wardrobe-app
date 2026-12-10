@@ -1,5 +1,6 @@
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { X } from "lucide-react-native";
 import { DETAIL_GROUPS, groupsForDomain } from "../taxonomy";
 import {
   EMPTY_FEED_FILTERS,
@@ -8,7 +9,7 @@ import {
   FeedFormat,
   FeedSort,
 } from "./FeedFilterSheet";
-import { radius, themedStyles } from "../theme";
+import { colors, radius, themedStyles } from "../theme";
 
 export function FeedFilterPanel({
   domain,
@@ -18,6 +19,7 @@ export function FeedFilterPanel({
   onChange,
   onFormat,
   onSort,
+  onClose,
 }: {
   domain: FeedDomain;
   value: FeedFilterState;
@@ -26,6 +28,7 @@ export function FeedFilterPanel({
   onChange: (next: FeedFilterState) => void;
   onFormat: (next: FeedFormat) => void;
   onSort: (next: FeedSort) => void;
+  onClose: () => void;
 }) {
   const groups = groupsForDomain(domain).map((id) => DETAIL_GROUPS[id]);
 
@@ -49,15 +52,24 @@ export function FeedFilterPanel({
     <View style={styles.panel}>
       <View style={styles.head}>
         <Text style={styles.title}>篩選</Text>
-        <Pressable
-          onPress={() => {
-            onChange(EMPTY_FEED_FILTERS);
-            onFormat("all");
-            onSort("latest");
-          }}
-        >
-          <Text style={styles.reset}>重設</Text>
-        </Pressable>
+        <View style={styles.headActions}>
+          <Pressable
+            onPress={() => {
+              onChange(EMPTY_FEED_FILTERS);
+              onFormat("all");
+              onSort("latest");
+            }}
+          >
+            <Text style={styles.reset}>重設</Text>
+          </Pressable>
+          <Pressable
+            style={styles.close}
+            onPress={onClose}
+            accessibilityLabel="關閉篩選"
+          >
+            <X size={16} color={colors.sub} strokeWidth={2.2} />
+          </Pressable>
+        </View>
       </View>
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -172,7 +184,16 @@ const styles = themedStyles((themeColors) =>
       marginBottom: 6,
     },
     title: { fontSize: 16, fontWeight: "900", color: themeColors.text },
+    headActions: { flexDirection: "row", alignItems: "center", gap: 10 },
     reset: { fontSize: 11, fontWeight: "700", color: themeColors.sub },
+    close: {
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      backgroundColor: themeColors.chip,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     body: { gap: 16, paddingBottom: 4 },
     section: { gap: 8 },
     sectionTitle: {

@@ -271,6 +271,7 @@ export default function FeedScreen() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [filterOpen, setFilterOpen] = useState(false);
+  const [desktopFilterOpen, setDesktopFilterOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [query, setQuery] = useState("");
@@ -278,7 +279,10 @@ export default function FeedScreen() {
 
   const { isDesktop, contentWidth } = useResponsive();
   const gridGap = isDesktop ? 16 : 12;
-  const gridWidth = isDesktop ? contentWidth - 300 : contentWidth;
+  const panelOpen = isDesktop && desktopFilterOpen;
+  const gridWidth = isDesktop
+    ? contentWidth - (panelOpen ? 300 : 0)
+    : contentWidth;
   const columnCount = isDesktop
     ? Math.max(2, Math.floor((gridWidth + gridGap) / (190 + gridGap)))
     : 2;
@@ -662,6 +666,7 @@ export default function FeedScreen() {
         contentContainerStyle={[
           styles.content,
           isDesktop && styles.contentDesktop,
+          isDesktop && { paddingRight: panelOpen ? 300 : 0 },
           !isDesktop && { paddingTop: Math.max(insets.top + 6, 12) },
         ]}
         refreshControl={
@@ -678,7 +683,7 @@ export default function FeedScreen() {
         scrollEventThrottle={200}
         showsVerticalScrollIndicator={false}
       >
-        {isDesktop ? (
+        {panelOpen ? (
           <View style={styles.desktopPanel}>
             <FeedFilterPanel
               domain={domain}
@@ -695,6 +700,7 @@ export default function FeedScreen() {
                 setSort(next);
                 resetList();
               }}
+              onClose={() => setDesktopFilterOpen(false)}
             />
           </View>
         ) : null}
@@ -717,6 +723,21 @@ export default function FeedScreen() {
                 accessibilityLabel="搜尋"
               >
                 <Search size={19} color={colors.text} strokeWidth={2} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.filterBtn,
+                  panelOpen && styles.filterBtnActive,
+                ]}
+                onPress={() => setDesktopFilterOpen((value) => !value)}
+                activeOpacity={0.85}
+              >
+                <SlidersHorizontal
+                  size={14}
+                  color={colors.text}
+                  strokeWidth={2}
+                />
+                <Text style={styles.filterText}>篩選</Text>
               </TouchableOpacity>
             </View>
           ) : (

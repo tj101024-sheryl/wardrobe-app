@@ -895,7 +895,13 @@ export default function WardrobeScreen() {
               ListEmptyComponent={
                 <View style={styles.empty}>
                   <View style={styles.emptyArt}>
-                    <Shirt size={38} color={colors.faint} strokeWidth={1.5} />
+                    {isDesktop ? (
+                      <Shirt size={38} color={colors.faint} strokeWidth={1.5} />
+                    ) : (
+                      <Text style={styles.emptyEmoji}>
+                        {categoryIcon(itemType, "")}
+                      </Text>
+                    )}
                   </View>
                   <Text style={styles.emptyTitle}>這裡還沒有物品</Text>
                   <Text style={styles.emptySub}>

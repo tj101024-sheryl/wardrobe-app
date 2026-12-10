@@ -292,11 +292,15 @@ export default function UploadScreen() {
             <Image source={{ uri }} style={styles.previewImage} resizeMode="cover" />
           ) : (
             <View style={styles.previewEmpty}>
-              <Shirt size={42} color={colors.faint} strokeWidth={1.4} />
+              {isDesktop ? (
+                <Shirt size={42} color={colors.faint} strokeWidth={1.4} />
+              ) : (
+                <Text style={styles.previewIcon}>👕</Text>
+              )}
               <Text style={styles.previewText}>
                 {isDesktop
                   ? "拖曳照片到這裡\n或點一下從電腦選擇"
-                  : "點一下選擇照片"}
+                  : "尚未選擇圖片"}
               </Text>
             </View>
           )}
