@@ -345,6 +345,44 @@ export type RecordCalendarDay = {
   weather_confirmed: boolean;
 };
 
+export type MakeupPart = "eye" | "lip" | "blush" | "base";
+
+export type MakeupCrop = {
+  id: number;
+  part: MakeupPart;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color_family: string;
+};
+
+export type MakeupRecipe = {
+  id: number;
+  name: string;
+  cover_url: string | null;
+  created_at: string;
+  updated_at: string;
+  items: Item[];
+};
+
+export type MakeupPartEntry = {
+  outfit_id: number;
+  date: string;
+  photo_url: string | null;
+  part: MakeupPart;
+  color_family: string;
+  crop: MakeupCrop;
+  products: Item[];
+};
+
+export const MAKEUP_PARTS: { key: MakeupPart; label: string }[] = [
+  { key: "eye", label: "眼妝" },
+  { key: "lip", label: "唇妝" },
+  { key: "blush", label: "腮紅" },
+  { key: "base", label: "底妝" },
+];
+
 export type ContentCategory = {
   id: number;
   kind: "style" | "occasion" | "season" | "weather" | "custom";

@@ -236,6 +236,66 @@ class ContentCategory(Base):
     position: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class MakeupRecipe(Base):
+    __tablename__ = "makeup_recipes"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_makeup_recipe_name"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    cover_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, onupdate=utcnow
+    )
+
+    items: Mapped[list["MakeupRecipeItem"]] = relationship(
+        back_populates="recipe",
+        cascade="all, delete-orphan",
+        order_by="MakeupRecipeItem.position",
+    )
+
+
+class MakeupRecipeItem(Base):
+    __tablename__ = "makeup_recipe_items"
+    __table_args__ = (
+        UniqueConstraint("recipe_id", "item_id", name="uq_makeup_recipe_item"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    recipe_id: Mapped[int] = mapped_column(
+        ForeignKey("makeup_recipes.id"), index=True
+    )
+    item_id: Mapped[int] = mapped_column(ForeignKey("items.id"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+    recipe: Mapped["MakeupRecipe"] = relationship(back_populates="items")
+    item: Mapped["Item"] = relationship()
+
+
+class MakeupCrop(Base):
+    __tablename__ = "makeup_crops"
+    __table_args__ = (
+        UniqueConstraint("outfit_id", "part", name="uq_makeup_crop_part"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    outfit_id: Mapped[int] = mapped_column(
+        ForeignKey("outfits.id"), index=True
+    )
+    part: Mapped[str] = mapped_column(String(20), default="")
+    x: Mapped[float] = mapped_column(Float, default=0)
+    y: Mapped[float] = mapped_column(Float, default=0)
+    w: Mapped[float] = mapped_column(Float, default=0)
+    h: Mapped[float] = mapped_column(Float, default=0)
+    color_family: Mapped[str] = mapped_column(String(20), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    outfit: Mapped["Outfit"] = relationship(back_populates="crops")
+
+
 class Outfit(Base):
     __tablename__ = "outfits"
 
@@ -295,6 +355,9 @@ class Outfit(Base):
         back_populates="outfit", cascade="all, delete-orphan"
     )
     products: Mapped[list["OutfitProduct"]] = relationship(
+        back_populates="outfit", cascade="all, delete-orphan"
+    )
+    crops: Mapped[list["MakeupCrop"]] = relationship(
         back_populates="outfit", cascade="all, delete-orphan"
     )
     likes: Mapped[list["Like"]] = relationship(back_populates="outfit", cascade="all, delete-orphan")

@@ -25,8 +25,33 @@ def get_db():
 def init_db():
     from . import models  # noqa: F401
 
+    _backup_before_new_tables()
     Base.metadata.create_all(bind=engine)
     _migrate()
+
+
+def _backup_before_new_tables():
+    """新增妝容資料表前先備份，避免既有資料受影響。"""
+    import shutil
+    import sqlite3
+    from datetime import datetime
+
+    if not DB_PATH.exists():
+        return
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        exists = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' "
+            "AND name='makeup_recipes'"
+        ).fetchone()
+    finally:
+        conn.close()
+    if exists:
+        return
+    backup = DB_PATH.with_name(
+        f"{DB_PATH.stem}.backup-{datetime.now():%Y%m%d-%H%M%S}{DB_PATH.suffix}"
+    )
+    shutil.copy2(DB_PATH, backup)
 
 
 def _migrate():

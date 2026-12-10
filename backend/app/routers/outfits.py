@@ -16,6 +16,7 @@ from ..models import (
     InspirationItem,
     Item,
     Like,
+    MakeupCrop,
     Outfit,
     OutfitItem,
     OutfitProduct,
@@ -25,6 +26,7 @@ from ..models import (
     WearSample,
     WeatherSnapshot,
 )
+from ..color_utils import COLOR_FAMILIES
 from ..schemas import (
     AutoComposeIn,
     AutoComposeOut,
@@ -40,6 +42,9 @@ from ..schemas import (
     OutfitUpdate,
     OutfitWearIn,
     OutfitWearOut,
+    MakeupCropOut,
+    MakeupCropsIn,
+    ProductMergeIn,
     RecordSaveIn,
     RecordSaveOut,
     RecommendationGroupsOut,
@@ -78,6 +83,7 @@ from .items import item_to_out
 router = APIRouter(prefix="/outfits", tags=["outfits"])
 
 VISIBILITIES = {"public", "followers", "private"}
+MAKEUP_PARTS = {"eye", "lip", "blush", "base"}
 AUDIENCES = {"male", "female", "unisex"}
 CONTENT_TYPES = {
     "outfit",
@@ -313,6 +319,58 @@ def _visible(db: Session, user: User, outfit_id: int) -> Outfit:
     if not outfit or not can_view_outfit(db, outfit, user):
         raise HTTPException(404, "找不到這套穿搭")
     return outfit
+
+
+def ensure_record(db: Session, user: User, day: str) -> Outfit:
+    record = (
+        db.query(Outfit)
+        .filter(
+            Outfit.user_id == user.id,
+            Outfit.kind == "record",
+            Outfit.date == day,
+        )
+        .first()
+    )
+    if record is not None:
+        return record
+    record = Outfit(
+        user_id=user.id,
+        date=day,
+        title="",
+        notes="",
+        kind="record",
+        source="record",
+        audience="unisex",
+        status="worn" if day <= _today() else "scheduled",
+        styles=[],
+        body_types=[],
+        makeup_looks=[],
+        weather={},
+        canvas_data={},
+        layout_mode="list",
+    )
+    db.add(record)
+    db.flush()
+    return record
+
+
+def merge_record_products(
+    db: Session, user: User, record: Outfit, item_ids: list[int]
+) -> None:
+    existing = {row.item_id for row in record.products}
+    for item_id in item_ids:
+        if item_id in existing:
+            continue
+        item = db.get(Item, item_id)
+        if (
+            not item
+            or item.user_id != user.id
+            or item.item_type not in {"makeup", "skincare"}
+        ):
+            continue
+        db.add(OutfitProduct(outfit_id=record.id, item_id=item_id))
+        existing.add(item_id)
+    db.flush()
 
 
 def _to_out(outfit: Outfit, viewer: User | None = None) -> OutfitOut:
@@ -842,6 +900,20 @@ def save_record(
     )
 
 
+@router.post("/record/{day}/apply-products", response_model=OutfitOut)
+def apply_record_products(
+    day: str,
+    data: ProductMergeIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    value = _day(day)
+    record = ensure_record(db, user, value)
+    merge_record_products(db, user, record, data.product_ids)
+    db.commit()
+    return _to_out(_owned(db, user, record.id), user)
+
+
 @router.post("/record/{day}/publish", response_model=OutfitOut)
 def publish_record(
     day: str,
@@ -1255,6 +1327,73 @@ def recent_details(
                     if len(result) >= limit:
                         return result
     return result
+
+
+def _crop_out(row: MakeupCrop) -> MakeupCropOut:
+    return MakeupCropOut(
+        id=row.id,
+        part=row.part,
+        x=row.x,
+        y=row.y,
+        w=row.w,
+        h=row.h,
+        color_family=row.color_family,
+    )
+
+
+@router.get("/{outfit_id}/crops", response_model=list[MakeupCropOut])
+def list_crops(
+    outfit_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    outfit = _owned(db, user, outfit_id)
+    return [
+        _crop_out(row)
+        for row in sorted(outfit.crops, key=lambda item: item.part)
+    ]
+
+
+@router.put("/{outfit_id}/crops", response_model=list[MakeupCropOut])
+def save_crops(
+    outfit_id: int,
+    data: MakeupCropsIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    outfit = _owned(db, user, outfit_id)
+    if not outfit.makeup_photo_path:
+        raise HTTPException(400, "這天還沒有妝容照片可以框選")
+    cleaned: dict[str, dict] = {}
+    for row in data.crops:
+        part = (row.part or "").strip()
+        if part not in MAKEUP_PARTS:
+            raise HTTPException(400, "框選部位不正確")
+        x = min(max(float(row.x), 0.0), 1.0)
+        y = min(max(float(row.y), 0.0), 1.0)
+        w = min(max(float(row.w), 0.02), 1.0 - x)
+        h = min(max(float(row.h), 0.02), 1.0 - y)
+        color = (row.color_family or "").strip()
+        if color not in COLOR_FAMILIES:
+            color = ""
+        cleaned[part] = {
+            "part": part,
+            "x": x,
+            "y": y,
+            "w": w,
+            "h": h,
+            "color_family": color,
+        }
+    for old in list(outfit.crops):
+        db.delete(old)
+    db.flush()
+    created: list[MakeupCrop] = []
+    for row in cleaned.values():
+        crop = MakeupCrop(outfit_id=outfit.id, **row)
+        db.add(crop)
+        created.append(crop)
+    db.commit()
+    return [_crop_out(row) for row in created]
 
 
 @router.get("/{outfit_id}", response_model=OutfitOut)

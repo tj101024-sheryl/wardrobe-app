@@ -39,6 +39,7 @@ import {
   TAG_KEYS,
   TOPIC_KEYS,
   DayWeather,
+  fullUrl,
   outfitRoleOf,
 } from "../types";
 import {
@@ -53,6 +54,8 @@ import { useResponsive } from "../responsive";
 import { LinkItemsSheet } from "../components/LinkItemsSheet";
 import { CategoryFilterPanel } from "../components/CategoryFilterPanel";
 import { WeatherCityPicker } from "../components/WeatherCityPicker";
+import { RecipeSheet } from "../components/RecipeSheet";
+import { CropEditor } from "../components/CropEditor";
 import {
   EMPTY_SELECTION,
   Selection,
@@ -146,6 +149,8 @@ export default function RecordDayScreen() {
     return new Date(base.getFullYear(), base.getMonth(), 1);
   });
   const [linkOpen, setLinkOpen] = useState(false);
+  const [recipeOpen, setRecipeOpen] = useState(false);
+  const [cropOpen, setCropOpen] = useState(false);
   const [allItems, setAllItems] = useState<Item[] | null>(null);
   const [itemsLoading, setItemsLoading] = useState(false);
 
@@ -420,6 +425,23 @@ export default function RecordDayScreen() {
     return value.uri;
   }
 
+  function openCrop() {
+    if (!record) {
+      setNotice("先儲存這天，再框選妝容部位");
+      return;
+    }
+    if (!makeup) {
+      setNotice("先加妝容照才能框選部位");
+      return;
+    }
+    if (isLocalUri(makeup.uri)) {
+      setNotice("先儲存這天，再框選妝容部位");
+      return;
+    }
+    setNotice("");
+    setCropOpen(true);
+  }
+
   async function openLinker() {
     setLinkOpen(true);
     if (allItems || itemsLoading) return;
@@ -662,6 +684,20 @@ export default function RecordDayScreen() {
                   <Pressable style={styles.linkAdd} onPress={openLinker}>
                     <Link2 size={13} color={colors.sub} strokeWidth={2} />
                     <Text style={styles.linkAddText}>品項</Text>
+                  </Pressable>
+                </View>
+                <View style={styles.makeupActions}>
+                  <Pressable
+                    style={styles.makeupAction}
+                    onPress={() => setRecipeOpen(true)}
+                  >
+                    <Text style={styles.makeupActionText}>儲存為配方</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.makeupAction}
+                    onPress={openCrop}
+                  >
+                    <Text style={styles.makeupActionText}>框選部位</Text>
                   </Pressable>
                 </View>
               </View>
@@ -971,6 +1007,30 @@ export default function RecordDayScreen() {
           void reloadPreferences();
         }}
       />
+
+      <RecipeSheet
+        visible={recipeOpen}
+        date={dateStr}
+        productIds={linkedProducts.map((item) => item.id)}
+        onClose={() => setRecipeOpen(false)}
+        onApplied={() => {
+          void load(dateStr);
+        }}
+      />
+
+      {record && makeup ? (
+        <CropEditor
+          visible={cropOpen}
+          outfitId={record.id}
+          imageUri={
+            isLocalUri(makeup.uri) ? makeup.uri : fullUrl(makeup.uri)
+          }
+          onClose={() => setCropOpen(false)}
+          onSaved={() => {
+            setNotice("已儲存框選部位");
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -1124,6 +1184,22 @@ const styles = themedStyles((colors) =>
       justifyContent: "center",
     },
     linkRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    makeupActions: { flexDirection: "row", gap: 6, marginTop: 10 },
+    makeupAction: {
+      height: 30,
+      paddingHorizontal: 10,
+      borderRadius: radius.full,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    makeupActionText: {
+      fontSize: 10,
+      fontWeight: "700",
+      color: colors.sub,
+    },
     linkChip: {
       maxWidth: 160,
       flexDirection: "row",

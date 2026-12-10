@@ -755,6 +755,66 @@ class ContentCategoryOut(BaseModel):
     used_days: int = 0
 
 
+class MakeupRecipeIn(BaseModel):
+    name: str = ""
+    product_ids: list[int] = Field(default_factory=list)
+    cover_path: str | None = None
+
+
+class MakeupRecipeUpdate(BaseModel):
+    name: str | None = None
+    product_ids: list[int] | None = None
+    cover_path: str | None = None
+
+
+class MakeupRecipeOut(BaseModel):
+    id: int
+    name: str
+    cover_url: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    items: list[ItemOut] = Field(default_factory=list)
+
+
+class MakeupCropIn(BaseModel):
+    part: str
+    x: float
+    y: float
+    w: float
+    h: float
+    color_family: str = ""
+
+
+class MakeupCropOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    part: str
+    x: float
+    y: float
+    w: float
+    h: float
+    color_family: str = ""
+
+
+class MakeupCropsIn(BaseModel):
+    crops: list[MakeupCropIn] = Field(default_factory=list)
+
+
+class MakeupPartOut(BaseModel):
+    outfit_id: int
+    date: str
+    photo_url: str | None = None
+    part: str
+    color_family: str = ""
+    crop: MakeupCropOut
+    products: list[ItemOut] = Field(default_factory=list)
+
+
+class ProductMergeIn(BaseModel):
+    product_ids: list[int] = Field(default_factory=list)
+
+
 class ContentCategoryReorderIn(BaseModel):
     kind: str = Field(pattern="^(style|occasion|season|weather)$")
     ids: list[int]

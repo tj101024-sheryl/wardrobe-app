@@ -4,10 +4,10 @@ from sqlalchemy.orm import Session, joinedload
 from ..auth import get_current_user
 from ..color_utils import FAMILY_HEX, MONO_NEUTRALS, nearest_family
 from ..database import get_db
-from ..models import Item, Outfit, OutfitItem, OutfitProduct, User
-from ..schemas import ColorExploreOut
+from ..models import Item, MakeupCrop, Outfit, OutfitItem, OutfitProduct, User
+from ..schemas import ColorExploreOut, MakeupCropOut, MakeupPartOut
 from .items import item_to_out
-from .outfits import _to_out
+from .outfits import _to_out, _photo_url
 
 router = APIRouter(prefix="/explore", tags=["explore"])
 
@@ -68,3 +68,48 @@ def color_explore(
         items=[item_to_out(item) for item in items],
         outfits=[_to_out(outfit) for outfit in matched],
     )
+
+
+@router.get("/makeup-parts", response_model=list[MakeupPartOut])
+def makeup_parts(
+    part: str | None = None,
+    color_family: str | None = None,
+    limit: int = Query(60, ge=1, le=200),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = (
+        db.query(MakeupCrop)
+        .options(
+            joinedload(MakeupCrop.outfit)
+            .joinedload(Outfit.products)
+            .joinedload(OutfitProduct.item)
+        )
+        .join(Outfit, Outfit.id == MakeupCrop.outfit_id)
+        .filter(Outfit.user_id == user.id, Outfit.kind == "record")
+    )
+    if part:
+        query = query.filter(MakeupCrop.part == part)
+    if color_family:
+        query = query.filter(MakeupCrop.color_family == color_family)
+    rows = (
+        query.order_by(Outfit.date.desc(), Outfit.id.desc())
+        .limit(limit)
+        .all()
+    )
+    return [
+        MakeupPartOut(
+            outfit_id=row.outfit_id,
+            date=row.outfit.date,
+            photo_url=_photo_url(row.outfit.makeup_photo_path),
+            part=row.part,
+            color_family=row.color_family,
+            crop=MakeupCropOut.model_validate(row),
+            products=[
+                item_to_out(product.item)
+                for product in row.outfit.products
+                if product.item is not None
+            ],
+        )
+        for row in rows
+    ]

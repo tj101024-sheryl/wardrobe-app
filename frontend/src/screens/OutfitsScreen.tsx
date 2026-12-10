@@ -633,7 +633,28 @@ export default function OutfitsScreen() {
                   <Text style={styles.toolbarBtnText}>隨便滑</Text>
                 </Pressable>
               </>
-            ) : null}
+            ) : (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="部位牆"
+                  onPress={() => router.push("/explore/parts" as any)}
+                  style={styles.toolbarBtn}
+                >
+                  <Text style={styles.toolbarBtnText}>部位牆</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="妝容隨便滑"
+                  onPress={() =>
+                    router.push("/explore/swipe?mode=makeup" as any)
+                  }
+                  style={styles.toolbarBtn}
+                >
+                  <Text style={styles.toolbarBtnText}>隨便滑</Text>
+                </Pressable>
+              </>
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={mode === "outfit" ? "穿搭靈感庫" : "妝容靈感庫"}
@@ -694,6 +715,23 @@ export default function OutfitsScreen() {
           </>
         )}
       </View>
+
+      {mode === "makeup" && !isDesktop ? (
+        <View style={styles.mobileMakeupActions}>
+          <Pressable
+            style={styles.mobileMakeupBtn}
+            onPress={() => router.push("/explore/parts" as any)}
+          >
+            <Text style={styles.mobileMakeupText}>部位牆</Text>
+          </Pressable>
+          <Pressable
+            style={styles.mobileMakeupBtn}
+            onPress={() => router.push("/explore/swipe?mode=makeup" as any)}
+          >
+            <Text style={styles.mobileMakeupText}>隨便滑</Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       <ScrollView
         ref={scrollRef}
@@ -1132,6 +1170,27 @@ function ResultCard({
 const styles = themedStyles((colors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
+    mobileMakeupActions: {
+      flexDirection: "row",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingBottom: 6,
+    },
+    mobileMakeupBtn: {
+      height: 30,
+      paddingHorizontal: 12,
+      borderRadius: radius.full,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.card,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    mobileMakeupText: {
+      fontSize: 10.5,
+      fontWeight: "700",
+      color: colors.text,
+    },
     pageTitle: {
       fontSize: 28,
       fontWeight: "900",

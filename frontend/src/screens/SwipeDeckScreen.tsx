@@ -8,7 +8,7 @@ import {View,
   ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { http, getWithRetry } from "../api";
 import { Item, Outfit, outfitRoleOf } from "../types";
 import { CATEGORY_GROUPS, colorGroupOf } from "../color";
@@ -35,16 +35,19 @@ function buildDeck(
   scope: string,
   weatherOn: boolean,
   weather: SimpleWeather | null,
-  excludeIds: number[]
+  excludeIds: number[],
+  makeupMode: boolean
 ): Item[] {
   const exclude = new Set(excludeIds);
-  let list = items.filter(
-    (item) => item.item_type === "clothes" || item.item_type === "accessories"
+  let list = items.filter((item) =>
+    makeupMode
+      ? item.item_type === "makeup" || item.item_type === "skincare"
+      : item.item_type === "clothes" || item.item_type === "accessories"
   );
   if (scope !== "all") {
     list = list.filter((item) => colorGroupOf(item) === scope);
   }
-  if (weatherOn && weather) {
+  if (!makeupMode && weatherOn && weather) {
     list = list.filter((item) => deckMatchesWeather(item, weather));
   }
   return shuffle(list.filter((item) => !exclude.has(item.id)));
@@ -52,6 +55,8 @@ function buildDeck(
 
 export default function SwipeDeckScreen() {
   useThemeRefresh();
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const makeupMode = mode === "makeup";
   const { height } = useWindowDimensions();
   const { contentWidth } = useResponsive();
   const frame = Math.min(contentWidth, 640);
@@ -61,7 +66,7 @@ export default function SwipeDeckScreen() {
 
   const [items, setItems] = useState<Item[]>([]);
   const [scope, setScope] = useState("all");
-  const [weatherOn, setWeatherOn] = useState(true);
+  const [weatherOn, setWeatherOn] = useState(!makeupMode);
   const [weather, setWeather] = useState<SimpleWeather | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [deck, setDeck] = useState<Item[]>([]);
@@ -85,7 +90,7 @@ export default function SwipeDeckScreen() {
       setItems(data);
       const currentState = stateRef.current;
       let wx = currentState.weather;
-      let useWeather = currentState.weatherOn;
+      let useWeather = !makeupMode && currentState.weatherOn;
       if (useWeather && !wx) {
         setWeatherLoading(true);
         wx = await getLocalWeather();
@@ -104,7 +109,8 @@ export default function SwipeDeckScreen() {
           currentState.scope,
           useWeather,
           wx,
-          currentState.collected.map((i) => i.id)
+          currentState.collected.map((i) => i.id),
+          makeupMode
         )
       );
       setIndex(0);
@@ -114,7 +120,7 @@ export default function SwipeDeckScreen() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [makeupMode]);
 
   useFocusEffect(
     useCallback(() => {
@@ -138,7 +144,8 @@ export default function SwipeDeckScreen() {
         nextScope,
         nextWeatherOn,
         nextWeather,
-        nextCollected.map((i) => i.id)
+        nextCollected.map((i) => i.id),
+        makeupMode
       )
     );
     setIndex(0);
@@ -190,7 +197,8 @@ export default function SwipeDeckScreen() {
         scope,
         weatherOn,
         weather,
-        nextCollected.map((item) => item.id)
+        nextCollected.map((item) => item.id),
+        makeupMode
       );
       setDeck(nextDeck);
       setIndex(0);
@@ -224,6 +232,15 @@ export default function SwipeDeckScreen() {
     setError("");
     try {
       const today = ymd(new Date());
+      if (makeupMode) {
+        await http.post(`/api/outfits/record/${today}/apply-products`, {
+          product_ids: collected.map((item) => item.id),
+        });
+        setCollected([]);
+        setHistory([]);
+        router.replace(`/outfit/edit?date=${today}&focus=makeup`);
+        return;
+      }
       const picked = collected.map((item) => ({
         item_id: item.id,
         role: outfitRoleOf(item),
@@ -297,12 +314,17 @@ export default function SwipeDeckScreen() {
       contentContainerStyle={{ paddingBottom: 24 }}
     >
       <View style={styles.header}>
-        <Text style={styles.title}>隨便滑滑</Text>
+        <Text style={styles.title}>
+          {makeupMode ? "妝容隨便滑" : "隨便滑滑"}
+        </Text>
         <Text style={styles.sub}>
-          不知道穿什麼？一次看一件，點左邊跳過、點右邊收藏
+          {makeupMode
+            ? "一次看一件化妝品，點左邊跳過、點右邊收藏，最後套用到今天"
+            : "不知道穿什麼？一次看一件，點左邊跳過、點右邊收藏"}
         </Text>
       </View>
 
+      {!makeupMode ? (
       <View style={styles.scopeRow}>
         {CATEGORY_GROUPS.map((option) => {
           const active = scope === option.key;
@@ -320,25 +342,28 @@ export default function SwipeDeckScreen() {
           );
         })}
       </View>
+      ) : null}
 
-      <View style={styles.weatherRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.weatherTitle}>只滑符合今天天氣</Text>
-          <Text style={styles.weatherSub}>
-            {weatherLoading
-              ? "讀取天氣中…"
-              : weatherOn && weather
-              ? `${Math.round(weather.temp)}°C · ${weather.text}`
-              : "未開啟天氣篩選"}
-          </Text>
+      {!makeupMode ? (
+        <View style={styles.weatherRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.weatherTitle}>只滑符合今天天氣</Text>
+            <Text style={styles.weatherSub}>
+              {weatherLoading
+                ? "讀取天氣中…"
+                : weatherOn && weather
+                ? `${Math.round(weather.temp)}°C · ${weather.text}`
+                : "未開啟天氣篩選"}
+            </Text>
+          </View>
+          <Switch
+            value={weatherOn}
+            onValueChange={toggleWeather}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor="#fff"
+          />
         </View>
-        <Switch
-          value={weatherOn}
-          onValueChange={toggleWeather}
-          trackColor={{ false: colors.border, true: colors.primary }}
-          thumbColor="#fff"
-        />
-      </View>
+      ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}

@@ -9,7 +9,14 @@ from ..auth import get_current_user
 from ..color_utils import family_from_text
 from ..config import CUTOUT_DIR, UPLOAD_DIR
 from ..database import get_db
-from ..models import Item, Outfit, OutfitItem, OutfitProduct, User
+from ..models import (
+    Item,
+    MakeupRecipeItem,
+    Outfit,
+    OutfitItem,
+    OutfitProduct,
+    User,
+)
 from ..schemas import ItemCreate, ItemOut, ItemUpdate
 from ..services.social import can_view_makeup, can_view_outfit
 
@@ -234,6 +241,9 @@ def delete_item(
             f = folder / p
             if f.exists():
                 f.unlink()
+    db.query(MakeupRecipeItem).filter(
+        MakeupRecipeItem.item_id == item.id
+    ).delete(synchronize_session=False)
     db.delete(item)
     db.commit()
     return {"ok": True}
