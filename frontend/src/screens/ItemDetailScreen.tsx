@@ -95,6 +95,7 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
   const [weather, setWeather] = useState("");
   const [style, setStyle] = useState("");
   const [expiry, setExpiry] = useState("");
+  const [openedOn, setOpenedOn] = useState("");
   const [brand, setBrand] = useState("");
   const [shade, setShade] = useState("");
   const [size, setSize] = useState("");
@@ -136,6 +137,7 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
       setWeather(found.weather);
       setStyle(found.style);
       setExpiry(found.expiry);
+      setOpenedOn(found.opened_on);
       setBrand(found.brand);
       setShade(found.shade);
       setSize(found.size);
@@ -183,6 +185,7 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
         weather: hasClothingFields(item.item_type) ? weather : "",
         style,
         expiry: hasClothingFields(item.item_type) ? "" : expiry,
+        opened_on: hasClothingFields(item.item_type) ? "" : openedOn,
         efficacy: joinEfficacy(efficacy),
         brand,
         shade: hasClothingFields(item.item_type) ? "" : shade,
@@ -270,6 +273,7 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
             ["風格", item.style],
             ["場合", item.occasion],
             ["季節", item.season],
+            ["開封日期", item.opened_on],
             ["價格", item.price],
           ]
             .filter(([, value]) => !!value)
@@ -399,6 +403,15 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
 
         {!hasClothingFields(item.item_type) ? (
           <>
+            <Label>開封日期（選填）</Label>
+            <TextInput
+              style={styles.input}
+              value={openedOn}
+              onChangeText={setOpenedOn}
+              placeholder="例如：2026-12-01"
+              placeholderTextColor={colors.faint}
+              autoCapitalize="none"
+            />
             <Label>到期日（選填）</Label>
             <TextInput
               style={styles.input}

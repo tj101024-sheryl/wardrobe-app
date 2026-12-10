@@ -7,6 +7,7 @@ import {ActivityIndicator,
   TextInput,
   TouchableOpacity,
   View,
+  Pressable,
 } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Plus } from "lucide-react-native";
@@ -78,10 +79,42 @@ export default function MakeupProductsScreen() {
     });
   }, [items, typeFilter, brandFilter, query]);
 
-  const makeupCount = items.filter((item) => item.item_type === "makeup").length;
-  const skincareCount = items.filter(
-    (item) => item.item_type === "skincare"
-  ).length;
+
+
+  const favorites = useMemo(
+    () =>
+      [...items]
+        .filter((item) => item.wear_count > 0)
+        .sort((a, b) => b.wear_count - a.wear_count)
+        .slice(0, 5),
+    [items]
+  );
+
+  const [nowMs] = useState(() => Date.now());
+  const stale = useMemo(() => {
+    return [...items]
+      .map((item) => {
+        const base = item.last_worn_on || item.created_at?.slice(0, 10) || "";
+        const time = base ? new Date(`${base}T00:00:00`).getTime() : 0;
+        const days = time ? Math.floor((nowMs - time) / 86400000) : 0;
+        return { item, days };
+      })
+      .filter((row) => row.days >= 90)
+      .sort((a, b) => b.days - a.days)
+      .slice(0, 5);
+  }, [items, nowMs]);
+
+  const brandCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    items.forEach((item) => {
+      const key = item.brand.trim();
+      if (!key) return;
+      map.set(key, (map.get(key) ?? 0) + 1);
+    });
+    return Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+  }, [items]);
 
   return (
     <ScrollView
@@ -101,9 +134,7 @@ export default function MakeupProductsScreen() {
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>我的化妝品</Text>
-          <Text style={styles.sub}>
-            化妝品 {makeupCount} 項 · 保養品 {skincareCount} 項
-          </Text>
+          <Text style={styles.sub}>化妝品與保養品</Text>
         </View>
         <TouchableOpacity
           style={styles.addBtn}
@@ -112,6 +143,64 @@ export default function MakeupProductsScreen() {
         >
           <Plus size={18} color="#fff" strokeWidth={2.4} />
         </TouchableOpacity>
+      </View>
+
+      <View style={styles.summaryRow}>
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryTitle}>愛用榜</Text>
+          {favorites.length === 0 ? (
+            <Text style={styles.summaryEmpty}>還沒有使用紀錄</Text>
+          ) : (
+            favorites.map((item) => (
+              <Pressable
+                key={item.id}
+                style={styles.summaryLine}
+                onPress={() => router.push(`/item/${item.id}`)}
+              >
+                <Text style={styles.summaryName} numberOfLines={1}>
+                  {item.name || "未命名"}
+                </Text>
+                <Text style={styles.summaryMeta}>{item.wear_count} 次</Text>
+              </Pressable>
+            ))
+          )}
+        </View>
+
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryTitle}>很久沒碰</Text>
+          {stale.length === 0 ? (
+            <Text style={styles.summaryEmpty}>目前沒有</Text>
+          ) : (
+            stale.map(({ item, days }) => (
+              <Pressable
+                key={item.id}
+                style={styles.summaryLine}
+                onPress={() => router.push(`/item/${item.id}`)}
+              >
+                <Text style={styles.summaryName} numberOfLines={1}>
+                  {item.name || "未命名"}
+                </Text>
+                <Text style={styles.summaryMeta}>{days} 天</Text>
+              </Pressable>
+            ))
+          )}
+        </View>
+
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryTitle}>常用品牌</Text>
+          {brandCounts.length === 0 ? (
+            <Text style={styles.summaryEmpty}>還沒有品牌資料</Text>
+          ) : (
+            brandCounts.map(([brand, count]) => (
+              <View key={brand} style={styles.summaryLine}>
+                <Text style={styles.summaryName} numberOfLines={1}>
+                  {brand}
+                </Text>
+                <Text style={styles.summaryMeta}>{count} 項</Text>
+              </View>
+            ))
+          )}
+        </View>
       </View>
 
       {error ? (
@@ -223,6 +312,38 @@ const styles = themedStyles((colors) => StyleSheet.create({
   },
   title: { ...type.title, color: colors.text },
   sub: { fontSize: 11, color: colors.sub, marginTop: 4 },
+  summaryRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+  },
+  summaryCard: {
+    flex: 1,
+    minWidth: 210,
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 14,
+    gap: 7,
+  },
+  summaryTitle: {
+    fontSize: 12,
+    fontWeight: "900",
+    color: colors.text,
+    marginBottom: 2,
+  },
+  summaryLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  summaryName: { flex: 1, fontSize: 11, color: colors.text },
+  summaryMeta: { fontSize: 10, color: colors.sub },
+  summaryEmpty: { fontSize: 10.5, color: colors.faint },
   addBtn: {
     width: 38,
     height: 38,

@@ -54,6 +54,7 @@ export type Item = {
   weather: string;
   style: string;
   expiry: string;
+  opened_on: string;
   efficacy: string;
   brand: string;
   size: string;

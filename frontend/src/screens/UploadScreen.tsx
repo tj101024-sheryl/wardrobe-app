@@ -111,6 +111,7 @@ export default function UploadScreen() {
   const [weather, setWeather] = useState("");
   const [style, setStyle] = useState("");
   const [expiry, setExpiry] = useState("");
+  const [openedOn, setOpenedOn] = useState("");
   const [efficacy, setEfficacy] = useState<string[]>([]);
   const [showMore, setShowMore] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -238,6 +239,7 @@ export default function UploadScreen() {
       form.append("weather", hasClothingFields(itemType) ? weather : "");
       form.append("style", style);
       form.append("expiry", hasClothingFields(itemType) ? "" : expiry);
+      form.append("opened_on", hasClothingFields(itemType) ? "" : openedOn);
       form.append("efficacy", joinEfficacy(efficacy));
       form.append("tags", "[]");
 
@@ -265,6 +267,7 @@ export default function UploadScreen() {
     setWeather("");
     setStyle("");
     setExpiry("");
+    setOpenedOn("");
     setItemType("clothes");
     setCategory("");
     setEfficacy([]);
@@ -597,6 +600,15 @@ export default function UploadScreen() {
 
             {!hasClothingFields(itemType) ? (
               <>
+                <SectionTitle>開封日期（選填）</SectionTitle>
+                <TextInput
+                  style={styles.input}
+                  value={openedOn}
+                  onChangeText={setOpenedOn}
+                  placeholder="例如：2026-12-01"
+                  placeholderTextColor={colors.faint}
+                  autoCapitalize="none"
+                />
                 <SectionTitle>到期日（選填）</SectionTitle>
                 <TextInput
                   style={styles.input}

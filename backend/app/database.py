@@ -40,13 +40,16 @@ def _backup_before_new_tables():
         return
     conn = sqlite3.connect(DB_PATH)
     try:
-        exists = conn.execute(
+        makeup_exists = conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table' "
             "AND name='makeup_recipes'"
         ).fetchone()
+        item_cols = {
+            row[1] for row in conn.execute("PRAGMA table_info(items)")
+        }
     finally:
         conn.close()
-    if exists:
+    if makeup_exists and "opened_on" in item_cols:
         return
     backup = DB_PATH.with_name(
         f"{DB_PATH.stem}.backup-{datetime.now():%Y%m%d-%H%M%S}{DB_PATH.suffix}"
@@ -84,6 +87,10 @@ def _migrate():
         if "expiry" not in cols:
             cur.execute(
                 "ALTER TABLE items ADD COLUMN expiry VARCHAR(20) DEFAULT ''"
+            )
+        if "opened_on" not in cols:
+            cur.execute(
+                "ALTER TABLE items ADD COLUMN opened_on VARCHAR(10) DEFAULT ''"
             )
         if "brand" not in cols:
             cur.execute(

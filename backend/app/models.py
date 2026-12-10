@@ -187,6 +187,7 @@ class Item(Base):
     weather: Mapped[str] = mapped_column(String(50), default="")
     style: Mapped[str] = mapped_column(String(50), default="")
     expiry: Mapped[str] = mapped_column(String(20), default="")
+    opened_on: Mapped[str] = mapped_column(String(10), default="")
     brand: Mapped[str] = mapped_column(String(100), default="")
     size: Mapped[str] = mapped_column(String(50), default="")
     shade: Mapped[str] = mapped_column(String(50), default="")

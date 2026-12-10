@@ -216,6 +216,7 @@ class ItemCreate(BaseModel):
     weather: str = ""
     style: str = ""
     expiry: str = ""
+    opened_on: str = ""
     brand: str = ""
     size: str = ""
     shade: str = ""
@@ -239,6 +240,7 @@ class ItemUpdate(BaseModel):
     weather: str | None = None
     style: str | None = None
     expiry: str | None = None
+    opened_on: str | None = None
     brand: str | None = None
     size: str | None = None
     shade: str | None = None
@@ -263,6 +265,7 @@ class ItemOut(BaseModel):
     weather: str
     style: str
     expiry: str
+    opened_on: str = ""
     brand: str
     size: str
     shade: str = ""

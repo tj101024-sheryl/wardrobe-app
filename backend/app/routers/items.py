@@ -87,6 +87,7 @@ async def create_item(
     weather: str = Form(""),
     style: str = Form(""),
     expiry: str = Form(""),
+    opened_on: str = Form(""),
     brand: str = Form(""),
     shade: str = Form(""),
     price: str = Form(""),
@@ -99,8 +100,8 @@ async def create_item(
 ):
     return await _save_upload(
         file, name, item_type, category, color, color_family, color_hex,
-        season, occasion, weather, style, expiry, brand, shade, price,
-        length_cm, efficacy, tags, source_url, user, db,
+        season, occasion, weather, style, expiry, opened_on, brand, shade,
+        price, length_cm, efficacy, tags, source_url, user, db,
     )
 
 
@@ -117,6 +118,7 @@ async def _save_upload(
     weather: str,
     style: str,
     expiry: str,
+    opened_on: str,
     brand: str,
     shade: str,
     price: str,
@@ -155,6 +157,7 @@ async def _save_upload(
         weather=weather,
         style=style,
         expiry=expiry,
+        opened_on=opened_on,
         brand=brand,
         shade=shade,
         price=price,
