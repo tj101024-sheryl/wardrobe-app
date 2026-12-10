@@ -38,6 +38,8 @@ import {
   loadBodyProfile,
 } from "../size";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
+import { useResponsive } from "../responsive";
+import { ChevronDown, ChevronUp } from "lucide-react-native";
 
 function ChipRow({
   options,
@@ -102,6 +104,8 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
   const [efficacy, setEfficacy] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [showMore, setShowMore] = useState(false);
+  const { isDesktop } = useResponsive();
   const [loading, setLoading] = useState(true);
   const [isOwner, setIsOwner] = useState(false);
   const [contentCategories, setContentCategories] = useState<ContentCategory[]>(
@@ -320,19 +324,35 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
         )
       : null;
 
+  const photo = item.cutout_path || item.image_path;
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ padding: 18, paddingBottom: 48 }}
+      contentContainerStyle={[
+        { padding: 18, paddingBottom: 48 },
+        isDesktop && styles.contentDesktop,
+      ]}
     >
-      <View style={styles.imgCard}>
-        <View style={styles.iconBox}>
-          <Text style={styles.iconEmoji}>
-            {categoryIcon(item.item_type, item.category)}
-          </Text>
-        </View>
+      <View style={[styles.body, isDesktop && styles.bodyDesktop]}>
+      <View style={[styles.imgCol, isDesktop && styles.imgColDesktop]}>
+      <View style={[styles.imgCard, isDesktop && styles.imgCardDesktop]}>
+        {photo ? (
+          <Image
+            source={{ uri: fullUrl(photo) }}
+            style={styles.publicImage}
+            resizeMode="contain"
+          />
+        ) : (
+          <View style={styles.iconBox}>
+            <Text style={styles.iconEmoji}>
+              {categoryIcon(item.item_type, item.category)}
+            </Text>
+          </View>
+        )}
+      </View>
       </View>
 
+      <View style={[styles.formCol, isDesktop && styles.formColDesktop]}>
       <View style={styles.formCard}>
         <Label>名稱</Label>
         <TextInput
@@ -488,22 +508,53 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
       </View>
 
       <View style={styles.formCard}>
-        {hasClothingFields(item.item_type) ? (
-          <>
-            <Label>季節</Label>
-            <ChipRow options={seasonOptions} value={season} onChange={setSeason} />
-          </>
+        <TouchableOpacity
+          style={styles.moreHead}
+          onPress={() => setShowMore((value) => !value)}
+          activeOpacity={0.8}
+        >
+          <View>
+            <Text style={styles.moreTitle}>更多資訊</Text>
+            <Text style={styles.moreSub}>季節、場合、天氣、風格</Text>
+          </View>
+          {showMore ? (
+            <ChevronUp size={18} color={colors.sub} />
+          ) : (
+            <ChevronDown size={18} color={colors.sub} />
+          )}
+        </TouchableOpacity>
+        {showMore ? (
+          <View style={styles.moreBody}>
+            {hasClothingFields(item.item_type) ? (
+              <>
+                <Label>季節</Label>
+                <ChipRow
+                  options={seasonOptions}
+                  value={season}
+                  onChange={setSeason}
+                />
+              </>
+            ) : null}
+            <Label>場合</Label>
+            <ChipRow
+              options={occasionOptions}
+              value={occasion}
+              onChange={setOccasion}
+            />
+            {hasClothingFields(item.item_type) ? (
+              <>
+                <Label>天氣</Label>
+                <ChipRow
+                  options={weatherOptions}
+                  value={weather}
+                  onChange={setWeather}
+                />
+              </>
+            ) : null}
+            <Label>風格</Label>
+            <ChipRow options={styleOptions} value={style} onChange={setStyle} />
+          </View>
         ) : null}
-        <Label>場合</Label>
-        <ChipRow options={occasionOptions} value={occasion} onChange={setOccasion} />
-        {hasClothingFields(item.item_type) ? (
-          <>
-            <Label>天氣</Label>
-            <ChipRow options={weatherOptions} value={weather} onChange={setWeather} />
-          </>
-        ) : null}
-        <Label>風格</Label>
-        <ChipRow options={styleOptions} value={style} onChange={setStyle} />
       </View>
 
       {item.source_url ? (
@@ -533,12 +584,45 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
       <TouchableOpacity style={styles.delete} onPress={removeItem}>
         <Text style={styles.deleteText}>刪除這件項目</Text>
       </TouchableOpacity>
+      </View>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  contentDesktop: {
+    width: "100%",
+    maxWidth: 1120,
+    alignSelf: "center",
+    padding: 32,
+    paddingBottom: 60,
+  },
+  body: {},
+  bodyDesktop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 36,
+  },
+  imgCol: {},
+  imgColDesktop: { width: 360, flexShrink: 0 },
+  imgCardDesktop: {
+    width: "100%",
+    maxWidth: "100%",
+    alignSelf: "flex-start",
+  },
+  formCol: {},
+  formColDesktop: { flex: 1, minWidth: 0 },
+  moreHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  moreTitle: { fontSize: 14, fontWeight: "800", color: colors.text },
+  moreSub: { fontSize: 10.5, color: colors.sub, marginTop: 3 },
+  moreBody: { marginTop: 14 },
   imgCard: {
     width: "100%",
     maxWidth: 240,
@@ -556,7 +640,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
     justifyContent: "center",
   },
   iconEmoji: { fontSize: 64 },
-  publicImage: { width: "100%", aspectRatio: 1, backgroundColor: "#f0efec" },
+  publicImage: { width: "100%", aspectRatio: 3 / 4, backgroundColor: "#f0efec" },
   publicName: {
     fontSize: 20,
     fontWeight: "900",

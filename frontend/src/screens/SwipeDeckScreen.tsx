@@ -124,7 +124,7 @@ export default function SwipeDeckScreen() {
 
   const current = deck[index];
   const upcoming = deck.slice(index + 1, index + 3);
-  const remaining = Math.max(deck.length - index, 0);
+  const remaining = current ? Math.max(deck.length - index, 1) : 0;
 
   function resetDeck(
     nextScope: string,

@@ -19,6 +19,7 @@ import {
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 import { ymd } from "../date";
 import { PHONE_MAX_WIDTH } from "./PhoneFrame";
+import { SIDEBAR_WIDTH, useResponsive } from "../responsive";
 
 type Props = {
   visible: boolean;
@@ -39,6 +40,7 @@ type Row = {
 
 export default function AddSheet({ visible, onClose }: Props) {
   useThemeRefresh();
+  const { isDesktop } = useResponsive();
   const [anim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -117,9 +119,14 @@ export default function AddSheet({ visible, onClose }: Props) {
       onRequestClose={close}
       statusBarTranslucent
     >
-      <View style={styles.root}>
+      <View style={[styles.root, isDesktop && styles.rootDesktop]}>
         <Animated.View
-          style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: backdropOpacity }]}
+          style={[
+            StyleSheet.absoluteFill,
+            styles.backdrop,
+            { opacity: backdropOpacity },
+            isDesktop && styles.backdropDesktop,
+          ]}
         >
           <Pressable style={StyleSheet.absoluteFill} onPress={close} />
         </Animated.View>
@@ -129,10 +136,11 @@ export default function AddSheet({ visible, onClose }: Props) {
             styles.sheetWrap,
             { transform: [{ translateY }] },
             Platform.OS === "web" && styles.sheetWrapWeb,
+            isDesktop && styles.dropdownWrap,
           ]}
         >
-          <View style={styles.sheet}>
-            <View style={styles.handle} />
+          <View style={[styles.sheet, isDesktop && styles.dropdown]}>
+            {!isDesktop ? <View style={styles.handle} /> : null}
             <Text style={styles.title}>想新增什麼？</Text>
 
             {rows.map((row) => (
@@ -180,11 +188,27 @@ export default function AddSheet({ visible, onClose }: Props) {
 
 const styles = themedStyles((colors) => StyleSheet.create({
   root: { flex: 1, justifyContent: "flex-end" },
+  rootDesktop: { justifyContent: "flex-start", alignItems: "flex-start" },
   backdrop: {
     backgroundColor: "rgba(0,0,0,0.45)",
   },
+  backdropDesktop: { backgroundColor: "transparent" },
   sheetWrap: { width: "100%" },
   sheetWrapWeb: { maxWidth: PHONE_MAX_WIDTH, alignSelf: "center" },
+  dropdownWrap: {
+    width: 324,
+    maxWidth: 324,
+    alignSelf: "flex-start",
+    marginLeft: SIDEBAR_WIDTH + 18,
+    marginTop: 82,
+  },
+  dropdown: {
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingBottom: 12,
+    ...shadow.card,
+  },
   sheet: {
     backgroundColor: colors.card,
     borderTopLeftRadius: radius.xl,

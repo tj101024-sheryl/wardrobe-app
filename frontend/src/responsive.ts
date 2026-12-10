@@ -1,8 +1,8 @@
 import { Platform, useWindowDimensions } from "react-native";
 
-export const DESKTOP_MIN_WIDTH = 900;
-export const SIDEBAR_WIDTH = 220;
-export const CONTENT_MAX_WIDTH = 1160;
+export const DESKTOP_MIN_WIDTH = 1024;
+export const SIDEBAR_WIDTH = 200;
+export const CONTENT_MAX_WIDTH = 1280;
 export const CONTENT_OUTER_MAX_WIDTH = CONTENT_MAX_WIDTH + 64;
 export const MOBILE_MAX_WIDTH = 430;
 

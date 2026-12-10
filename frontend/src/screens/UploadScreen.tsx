@@ -21,6 +21,7 @@ import {
   ChevronUp,
   Image as ImageIcon,
   Link2,
+  Shirt,
   X,
 } from "lucide-react-native";
 import { http } from "../api";
@@ -281,15 +282,22 @@ export default function UploadScreen() {
     >
       <View style={[styles.body, isDesktop && styles.bodyDesktop]}>
       <View style={[styles.mediaRow, isDesktop && styles.mediaRowDesktop]}>
-        <View
+        <Pressable
           style={[styles.previewBox, isDesktop && styles.previewBoxDesktop]}
+          onPress={() => {
+            if (!uri) void pick(false);
+          }}
         >
           {uri ? (
             <Image source={{ uri }} style={styles.previewImage} resizeMode="cover" />
           ) : (
             <View style={styles.previewEmpty}>
-              <Text style={styles.previewIcon}>👕</Text>
-              <Text style={styles.previewText}>尚未選擇圖片</Text>
+              <Shirt size={42} color={colors.faint} strokeWidth={1.4} />
+              <Text style={styles.previewText}>
+                {isDesktop
+                  ? "拖曳照片到這裡\n或點一下從電腦選擇"
+                  : "點一下選擇照片"}
+              </Text>
             </View>
           )}
           {uri ? (
@@ -301,7 +309,7 @@ export default function UploadScreen() {
               <X size={14} color="#fff" />
             </TouchableOpacity>
           ) : null}
-        </View>
+        </Pressable>
 
         <View
           style={[
@@ -698,7 +706,12 @@ const styles = themedStyles((colors) => StyleSheet.create({
   previewImage: { width: "100%", height: "100%" },
   previewEmpty: { alignItems: "center", gap: 8, padding: 8 },
   previewIcon: { fontSize: 42, opacity: 0.45 },
-  previewText: { fontSize: 10, color: colors.faint },
+  previewText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.faint,
+    textAlign: "center",
+  },
   previewRemove: {
     position: "absolute",
     top: 6,

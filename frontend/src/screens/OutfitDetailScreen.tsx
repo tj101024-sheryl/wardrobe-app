@@ -64,7 +64,7 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
   const [savedItemId, setSavedItemId] = useState<number | null>(null);
   const [savingItem, setSavingItem] = useState(false);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
-  const { contentWidth } = useResponsive();
+  const { contentWidth, isDesktop } = useResponsive();
   const frame = Math.min(contentWidth, 760);
   const heroSize = Math.min(frame - 36, 360);
   const today = ymd(new Date());
@@ -264,7 +264,10 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
     <>
       <ScrollView
         style={styles.container}
-        contentContainerStyle={{ padding: 18, paddingBottom: 48 }}
+        contentContainerStyle={[
+          { padding: 18, paddingBottom: 48 },
+          isDesktop && styles.contentDesktop,
+        ]}
       >
         <TouchableOpacity
           style={styles.ownerRow}
@@ -296,6 +299,8 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
           <Text style={styles.ownerArrow}>›</Text>
         </TouchableOpacity>
 
+        <View style={[styles.body, isDesktop && styles.bodyDesktop]}>
+        <View style={[styles.mediaCol, isDesktop && styles.mediaColDesktop]}>
         {outfit.media.length > 0 ? (
           <PostGrid
             media={outfit.media}
@@ -307,7 +312,9 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
             <OutfitPreview outfit={outfit} size={heroSize} />
           </View>
         )}
+        </View>
 
+      <View style={[styles.contentCol, isDesktop && styles.contentColDesktop]}>
       <View style={styles.titleRow}>
         <View style={{ flex: 1 }}>
           <Text style={styles.title}>
@@ -641,6 +648,8 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
           </TouchableOpacity>
         </>
       ) : null}
+      </View>
+      </View>
       </ScrollView>
       <CommentsModal
         outfitId={outfit.id}
@@ -665,6 +674,24 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
 
 const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  contentDesktop: {
+    width: "100%",
+    maxWidth: 1180,
+    alignSelf: "center",
+    padding: 32,
+    paddingBottom: 60,
+  },
+  body: {},
+  bodyDesktop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 36,
+    marginTop: 16,
+  },
+  mediaCol: {},
+  mediaColDesktop: { width: 480, flexShrink: 0 },
+  contentCol: {},
+  contentColDesktop: { flex: 1, minWidth: 0 },
   ownerRow: {
     flexDirection: "row",
     alignItems: "center",

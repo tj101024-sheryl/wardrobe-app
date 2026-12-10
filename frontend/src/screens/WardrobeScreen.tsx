@@ -15,7 +15,7 @@ import {View,
   Image,
 } from "react-native";
 import { useFocusEffect, router } from "expo-router";
-import { BarChart3, Search } from "lucide-react-native";
+import { BarChart3, Search, Shirt } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { http } from "../api";
 import {
@@ -316,7 +316,7 @@ export default function WardrobeScreen() {
         >
           {isDesktop ? (
             <View style={styles.dHeaderTitle}>
-              <Text style={styles.dTitle}>我的物品</Text>
+              <Text style={styles.dTitle}>我的衣櫥</Text>
               <Text style={styles.dCount}>{items.length} 件</Text>
             </View>
           ) : (
@@ -895,9 +895,7 @@ export default function WardrobeScreen() {
               ListEmptyComponent={
                 <View style={styles.empty}>
                   <View style={styles.emptyArt}>
-                    <Text style={styles.emptyEmoji}>
-                      {categoryIcon(itemType, "")}
-                    </Text>
+                    <Shirt size={38} color={colors.faint} strokeWidth={1.5} />
                   </View>
                   <Text style={styles.emptyTitle}>這裡還沒有物品</Text>
                   <Text style={styles.emptySub}>
@@ -908,17 +906,17 @@ export default function WardrobeScreen() {
                   <View style={styles.emptyCtas}>
                     <TouchableOpacity
                       style={styles.ctaPrimary}
-                      onPress={() => router.push("/scrape")}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.ctaPrimaryText}>貼網址抓圖</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.ctaGhost}
                       onPress={() => router.push("/upload")}
                       activeOpacity={0.8}
                     >
-                      <Text style={styles.ctaGhostText}>上傳截圖</Text>
+                      <Text style={styles.ctaPrimaryText}>上傳照片</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.ctaGhost}
+                      onPress={() => router.push("/scrape")}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.ctaGhostText}>貼商品連結</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -953,9 +951,11 @@ export default function WardrobeScreen() {
                       />
                     ) : isDesktop ? (
                       <View style={styles.cardEmptyInner}>
-                        <Text style={styles.cardEmptyIcon}>
-                          {categoryIcon(item.item_type, item.category)}
-                        </Text>
+                        <Shirt
+                          size={32}
+                          color={colors.faint}
+                          strokeWidth={1.5}
+                        />
                         <Text style={styles.cardEmptyText}>＋ 加照片</Text>
                       </View>
                     ) : (

@@ -71,6 +71,8 @@ function DayCell({
   onCreate,
 }: CellProps) {
   const [loadedPhoto, setLoadedPhoto] = useState<string | null>(null);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const parsed = parseYmd(date);
   const dayNumber = parsed ? parsed.getDate() : "";
   const loaded = !!photo && loadedPhoto === photo;
@@ -99,6 +101,10 @@ function DayCell({
         if (!desktop && state === "empty") onCreate(date);
         else onSelect(date);
       }}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       style={[
         styles.cell,
         { width, height, borderRadius: radius },
@@ -155,7 +161,20 @@ function DayCell({
         )
       ) : state === "empty" ? (
         <View style={styles.cellCenter}>
-          <Text style={styles.plus}>＋</Text>
+          {!desktop || hovered || focused ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${dayNumber} 日，記錄這天`}
+              hitSlop={10}
+              onPress={(event) => {
+                event.stopPropagation?.();
+                onCreate(date);
+              }}
+              style={styles.plusButton}
+            >
+              <Text style={styles.plus}>＋</Text>
+            </Pressable>
+          ) : null}
         </View>
       ) : null}
 
@@ -585,6 +604,13 @@ const styles = themedStyles((colors) =>
       lineHeight: 20,
       color: colors.faint,
       fontWeight: "500",
+    },
+    plusButton: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      alignItems: "center",
+      justifyContent: "center",
     },
     dateBadge: {
       position: "absolute",

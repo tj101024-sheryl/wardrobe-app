@@ -1,16 +1,29 @@
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { router, usePathname } from "expo-router";
-import { Plus } from "lucide-react-native";
+import {
+  Globe,
+  Plus,
+  Settings,
+  Shirt,
+  Sparkles,
+  User,
+  type LucideIcon,
+} from "lucide-react-native";
 import { SIDEBAR_WIDTH } from "../responsive";
 import { colors, radius, themedStyles } from "../theme";
 
-const NAV: { key: string; label: string; href: string }[] = [
-  { key: "wardrobe", label: "衣櫥", href: "/" },
-  { key: "outfits", label: "紀錄", href: "/outfits" },
-  { key: "feed", label: "動態", href: "/feed" },
-  { key: "profile", label: "我的", href: "/profile" },
-  { key: "settings", label: "設定", href: "/settings" },
+const NAV: {
+  key: string;
+  label: string;
+  href: string;
+  Icon: LucideIcon;
+}[] = [
+  { key: "wardrobe", label: "衣櫥", href: "/", Icon: Shirt },
+  { key: "outfits", label: "紀錄", href: "/outfits", Icon: Sparkles },
+  { key: "feed", label: "動態", href: "/feed", Icon: Globe },
+  { key: "profile", label: "我的", href: "/profile", Icon: User },
+  { key: "settings", label: "設定", href: "/settings", Icon: Settings },
 ];
 
 function isActive(pathname: string, key: string) {
@@ -57,7 +70,7 @@ export function DesktopSidebar({ onAdd }: { onAdd: () => void }) {
       </TouchableOpacity>
 
       <View style={styles.nav}>
-        {NAV.map(({ key, label, href }) => {
+        {NAV.map(({ key, label, href, Icon }) => {
           const active = isActive(pathname, key);
           return (
             <TouchableOpacity
@@ -69,6 +82,11 @@ export function DesktopSidebar({ onAdd }: { onAdd: () => void }) {
               accessibilityState={{ selected: active }}
               accessibilityLabel={label}
             >
+              <Icon
+                size={18}
+                color={active ? colors.text : colors.sub}
+                strokeWidth={active ? 2.2 : 1.9}
+              />
               <Text style={[styles.itemText, active && styles.itemTextActive]}>
                 {label}
               </Text>
@@ -106,7 +124,7 @@ const styles = themedStyles((colors) =>
       borderRadius: radius.full,
       borderWidth: 1,
       borderColor: colors.text,
-      backgroundColor: "transparent",
+      backgroundColor: colors.card,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
@@ -120,6 +138,7 @@ const styles = themedStyles((colors) =>
       borderRadius: radius.md,
       flexDirection: "row",
       alignItems: "center",
+      gap: 10,
       paddingHorizontal: 14,
     },
     itemActive: { backgroundColor: colors.chip },
