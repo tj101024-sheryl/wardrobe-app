@@ -7,10 +7,13 @@ import {View,
   ScrollView,
   ActivityIndicator,
   Alert,
+  Image,
 } from "react-native";
 import { useFocusEffect, router } from "expo-router";
 import { http } from "../api";
 import {
+  CATEGORY_LABEL,
+  ContentCategory,
   ITEM_TYPE_LABEL,
   Item,
   OCCASIONS,
@@ -22,6 +25,7 @@ import {
   joinEfficacy,
   parseEfficacy,
   usageLabel,
+  fullUrl,
 } from "../types";
 import { CategoryPicker, EfficacyPicker } from "../components/CategoryPickers";
 import { BrandPicker, ColorPicker } from "../components/ItemOptionPickers";
@@ -99,15 +103,24 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [isOwner, setIsOwner] = useState(false);
+  const [contentCategories, setContentCategories] = useState<ContentCategory[]>(
+    []
+  );
 
   const load = useCallback(async () => {
     try {
       const all = await http.get<Item[]>("/api/items");
-      const found = all.find((i) => i.id === id);
+      let found = all.find((i) => i.id === id);
+      const owner = !!found;
+      if (!found) {
+        found = await http.get<Item>(`/api/items/${id}`);
+      }
       if (!found) {
         setError("找不到這件項目");
         return;
       }
+      setIsOwner(owner);
       setItem(found);
       setName(found.name);
       setCategory(found.category);
@@ -125,6 +138,13 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
       setPrice(found.price);
       setLengthCm(found.length_cm ? String(found.length_cm) : "");
       setEfficacy(parseEfficacy(found.efficacy));
+      try {
+        setContentCategories(
+          await http.get<ContentCategory[]>("/api/content-categories")
+        );
+      } catch {
+        setContentCategories([]);
+      }
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -209,6 +229,77 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
       </View>
     );
   }
+
+  if (!isOwner) {
+    const photo = item.cutout_path || item.image_path;
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{ padding: 18, paddingBottom: 40 }}
+      >
+        <View style={styles.imgCard}>
+          {photo ? (
+            <Image
+              source={{ uri: fullUrl(photo) }}
+              style={styles.publicImage}
+              resizeMode="contain"
+            />
+          ) : (
+            <View style={styles.iconBox}>
+              <Text style={styles.iconEmoji}>
+                {categoryIcon(item.item_type, item.category)}
+              </Text>
+            </View>
+          )}
+        </View>
+        <View style={styles.formCard}>
+          <Text style={styles.publicName}>{item.name || "未命名"}</Text>
+          <Text style={styles.publicMeta}>
+            {ITEM_TYPE_LABEL[item.item_type] || "單品"} ·{" "}
+            {CATEGORY_LABEL[item.category] || item.category}
+          </Text>
+          {[
+            ["品牌", item.brand],
+            ["顏色", item.color],
+            ["尺寸", item.size],
+            ["色號", item.shade],
+            ["風格", item.style],
+            ["場合", item.occasion],
+            ["季節", item.season],
+            ["價格", item.price],
+          ]
+            .filter(([, value]) => !!value)
+            .map(([label, value]) => (
+              <View key={label} style={styles.publicRow}>
+                <Text style={styles.publicLabel}>{label}</Text>
+                <Text style={styles.publicValue}>{value}</Text>
+              </View>
+            ))}
+          {item.wear_count > 0 ? (
+            <View style={styles.publicRow}>
+              <Text style={styles.publicLabel}>使用次數</Text>
+              <Text style={styles.publicValue}>
+                {usageLabel(item.item_type)} {item.wear_count} 次
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+    );
+  }
+
+  const namesFor = (kind: ContentCategory["kind"]) =>
+    contentCategories.filter((row) => row.kind === kind).map((row) => row.name);
+  const seasonOptions = namesFor("season").length
+    ? namesFor("season")
+    : SEASONS;
+  const occasionOptions = namesFor("occasion").length
+    ? namesFor("occasion")
+    : OCCASIONS;
+  const weatherOptions = namesFor("weather").length
+    ? namesFor("weather")
+    : WEATHERS;
+  const styleOptions = namesFor("style").length ? namesFor("style") : STYLES;
 
   const sizeCategory = categoryForItem(item.category);
   const lengthLabel = sizeCategory
@@ -400,19 +491,19 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
         {hasClothingFields(item.item_type) ? (
           <>
             <Label>季節</Label>
-            <ChipRow options={SEASONS} value={season} onChange={setSeason} />
+            <ChipRow options={seasonOptions} value={season} onChange={setSeason} />
           </>
         ) : null}
         <Label>場合</Label>
-        <ChipRow options={OCCASIONS} value={occasion} onChange={setOccasion} />
+        <ChipRow options={occasionOptions} value={occasion} onChange={setOccasion} />
         {hasClothingFields(item.item_type) ? (
           <>
             <Label>天氣</Label>
-            <ChipRow options={WEATHERS} value={weather} onChange={setWeather} />
+            <ChipRow options={weatherOptions} value={weather} onChange={setWeather} />
           </>
         ) : null}
         <Label>風格</Label>
-        <ChipRow options={STYLES} value={style} onChange={setStyle} />
+        <ChipRow options={styleOptions} value={style} onChange={setStyle} />
       </View>
 
       {item.source_url ? (
@@ -449,6 +540,9 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
 const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   imgCard: {
+    width: "100%",
+    maxWidth: 240,
+    alignSelf: "center",
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     overflow: "hidden",
@@ -461,7 +555,32 @@ const styles = themedStyles((colors) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  iconEmoji: { fontSize: 96 },
+  iconEmoji: { fontSize: 64 },
+  publicImage: { width: "100%", aspectRatio: 1, backgroundColor: "#f0efec" },
+  publicName: {
+    fontSize: 20,
+    fontWeight: "900",
+    color: colors.text,
+    marginBottom: 4,
+  },
+  publicMeta: { fontSize: 11, color: colors.sub, marginBottom: 14 },
+  publicRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  publicLabel: { fontSize: 11, color: colors.faint },
+  publicValue: {
+    flex: 1,
+    textAlign: "right",
+    fontSize: 12,
+    fontWeight: "600",
+    color: colors.text,
+  },
   formCard: {
     marginTop: 16,
     backgroundColor: colors.card,

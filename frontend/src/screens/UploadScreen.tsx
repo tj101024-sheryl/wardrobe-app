@@ -38,6 +38,7 @@ import { CategoryPicker, EfficacyPicker } from "../components/CategoryPickers";
 import { COLOR_FAMILIES } from "../color";
 import { loadBrandOptions, saveBrandOptions } from "../brands";
 import { categoryForItem, categoryMeta } from "../size";
+import { useResponsive } from "../responsive";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 function ChipRow({
@@ -85,6 +86,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 }
 
 export default function UploadScreen() {
+  const { isDesktop } = useResponsive();
   useThemeRefresh();
   const params = useLocalSearchParams<{ type?: string }>();
   const [uri, setUri] = useState<string | null>(null);
@@ -271,11 +273,17 @@ export default function UploadScreen() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={{ padding: 18, paddingBottom: 48 }}
+      contentContainerStyle={[
+        { padding: 18, paddingBottom: 48 },
+        isDesktop && styles.contentDesktop,
+      ]}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.mediaRow}>
-        <View style={styles.previewBox}>
+      <View style={[styles.body, isDesktop && styles.bodyDesktop]}>
+      <View style={[styles.mediaRow, isDesktop && styles.mediaRowDesktop]}>
+        <View
+          style={[styles.previewBox, isDesktop && styles.previewBoxDesktop]}
+        >
           {uri ? (
             <Image source={{ uri }} style={styles.previewImage} resizeMode="cover" />
           ) : (
@@ -295,7 +303,12 @@ export default function UploadScreen() {
           ) : null}
         </View>
 
-        <View style={styles.mediaActions}>
+        <View
+          style={[
+            styles.mediaActions,
+            isDesktop && styles.mediaActionsDesktop,
+          ]}
+        >
           <TouchableOpacity
             style={styles.mediaBtn}
             onPress={() => pick(false)}
@@ -323,7 +336,8 @@ export default function UploadScreen() {
         </View>
       </View>
 
-      <View style={styles.formCard}>
+      <View style={[styles.formCol, isDesktop && styles.formColDesktop]}>
+      <View style={[styles.formCard, isDesktop && styles.formCardDesktop]}>
         <SectionTitle>基本資訊</SectionTitle>
         <TextInput
           style={styles.input}
@@ -600,6 +614,8 @@ export default function UploadScreen() {
           <Text style={styles.saveText}>存入收納</Text>
         )}
       </TouchableOpacity>
+      </View>
+      </View>
       <Modal
         visible={brandModal}
         transparent
@@ -642,11 +658,31 @@ export default function UploadScreen() {
 
 const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  contentDesktop: {
+    width: "100%",
+    maxWidth: 1120,
+    alignSelf: "center",
+    padding: 32,
+    paddingBottom: 60,
+  },
+  body: { gap: 0 },
+  bodyDesktop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 36,
+  },
   mediaRow: {
     flexDirection: "row",
     gap: 12,
     alignItems: "stretch",
   },
+  mediaRowDesktop: {
+    width: 360,
+    flexShrink: 0,
+    flexDirection: "column",
+  },
+  formCol: {},
+  formColDesktop: { flex: 1, minWidth: 0 },
   previewBox: {
     width: "42%",
     aspectRatio: 1,
@@ -674,10 +710,17 @@ const styles = themedStyles((colors) => StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  previewBoxDesktop: { width: "100%", aspectRatio: 4 / 5 },
   mediaActions: {
     flex: 1,
     justifyContent: "space-between",
     gap: 8,
+  },
+  mediaActionsDesktop: {
+    flex: 0,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-start",
   },
   mediaBtn: {
     flex: 1,
@@ -699,6 +742,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
     padding: 18,
     ...shadow.soft,
   },
+  formCardDesktop: { marginTop: 0 },
   sectionTitle: {
     ...type.label,
     color: colors.sub,

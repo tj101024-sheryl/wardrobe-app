@@ -16,6 +16,7 @@ import {View,
 } from "react-native";
 import { useFocusEffect, router } from "expo-router";
 import { BarChart3, Search } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { http } from "../api";
 import {
   ITEM_TYPES,
@@ -34,6 +35,7 @@ import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../
 
 export default function WardrobeScreen() {
   useThemeRefresh();
+  const insets = useSafeAreaInsets();
   const [items, setItems] = useState<Item[]>([]);
   const [itemType, setItemType] = useState<string>("clothes");
   // 左側選中的第二層分類；null＝全部
@@ -53,12 +55,14 @@ export default function WardrobeScreen() {
   const [filterOpen, setFilterOpen] = useState(false);
   const { isDesktop, contentWidth } = useResponsive();
   const gridGap = isDesktop ? 16 : 12;
+  const gridWidth = isDesktop ? Math.max(contentWidth - 180, 520) : contentWidth;
   const numColumns = isDesktop
-    ? Math.max(2, Math.floor((contentWidth + gridGap) / (170 + gridGap)))
+    ? Math.max(2, Math.floor((gridWidth + gridGap) / (170 + gridGap)))
     : 2;
   const cardMaxWidth = isDesktop
-    ? (contentWidth - gridGap * (numColumns - 1)) / numColumns
+    ? (gridWidth - gridGap * (numColumns - 1)) / numColumns
     : (contentWidth - 128 - gridGap * (numColumns - 1)) / numColumns;
+  const tileWidth = Math.max(70, (contentWidth - 100 - 44) / 3);
 
   const { cats, tree, labelOf, fullLabelOf, keysOfBranch, reload: reloadCats } =
     useCategoryTree(itemType);
@@ -298,8 +302,18 @@ export default function WardrobeScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={[styles.header, isDesktop && styles.headerDesktop]}>
-        <View style={[styles.headerTop, isDesktop && styles.headerTopDesktop]}>
+      <View
+        style={[
+          styles.header,
+          isDesktop && styles.headerDesktop,
+          !isDesktop && {
+            paddingTop: Math.max(insets.top, 32) + 22,
+          },
+        ]}
+      >
+        <View
+          style={[styles.headerTop, isDesktop && styles.headerTopDesktop]}
+        >
           {isDesktop ? (
             <View style={styles.dHeaderTitle}>
               <Text style={styles.dTitle}>我的物品</Text>
@@ -308,7 +322,7 @@ export default function WardrobeScreen() {
           ) : (
             <View>
               <Text style={styles.greeting} numberOfLines={1}>
-                我的衣櫃
+                我的物品
               </Text>
               <Text style={styles.sub} numberOfLines={1}>
                 {`${items.length} 件 · 隨手記錄每一天`}
@@ -385,69 +399,43 @@ export default function WardrobeScreen() {
         </View>
       </View>
 
-      {isDesktop ? (
-        <View style={styles.typeTabsDesktop}>
-          {ITEM_TYPES.map((t) => {
-            const active = itemType === t.key;
-            return (
-              <TouchableOpacity
-                key={t.key}
-                style={styles.typeTabDesktop}
-                onPress={() => chooseType(t.key)}
-                activeOpacity={0.85}
+      <View
+        style={[styles.typeTabsDesktop, !isDesktop && styles.typeTabsMobile]}
+      >
+        {ITEM_TYPES.map((t) => {
+          const active = itemType === t.key;
+          return (
+            <TouchableOpacity
+              key={t.key}
+              style={styles.typeTabDesktop}
+              onPress={() => chooseType(t.key)}
+              activeOpacity={0.85}
+            >
+              <Text
+                style={[
+                  styles.typeTabDesktopText,
+                  active && styles.typeTabDesktopTextActive,
+                ]}
               >
-                <Text
-                  style={[
-                    styles.typeTabDesktopText,
-                    active && styles.typeTabDesktopTextActive,
-                  ]}
-                >
-                  {t.label}
-                </Text>
-                <View
-                  style={[
-                    styles.typeTabUnderline,
-                    active && styles.typeTabUnderlineActive,
-                  ]}
-                />
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      ) : (
-        <View
-          style={[
-            styles.segment,
-            Platform.OS === "web" && styles.segmentWeb,
-          ]}
-        >
-          {ITEM_TYPES.map((t) => {
-            const active = itemType === t.key;
-            return (
-              <TouchableOpacity
-                key={t.key}
-                style={[styles.segmentItem, active && styles.segmentItemActive]}
-                onPress={() => chooseType(t.key)}
-                activeOpacity={0.85}
-              >
-                <Text
-                  style={[
-                    styles.segmentText,
-                    active && styles.segmentTextActive,
-                  ]}
-                >
-                  {t.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      )}
+                {t.label}
+              </Text>
+              <View
+                style={[
+                  styles.typeTabUnderline,
+                  active && styles.typeTabUnderlineActive,
+                ]}
+              />
+            </TouchableOpacity>
+          );
+        })}
+      </View>
 
       {isDesktop ? (
         <View style={styles.chipsBlock}>
           <View style={styles.chipsToolbar}>
-            <View style={styles.chipsRow}>
+            <View
+              style={[styles.chipsRow, isDesktop && styles.chipsRowHidden]}
+            >
             <TouchableOpacity
               style={[styles.catChip, !rootId && styles.catChipActive]}
               onPress={() => chooseRoot(null)}
@@ -563,7 +551,7 @@ export default function WardrobeScreen() {
             </View>
           </View>
 
-          {selectedRoot && root && root.children.length > 0 ? (
+          {!isDesktop && selectedRoot && root && root.children.length > 0 ? (
             <View style={styles.leafChipsRow}>
               <TouchableOpacity
                 style={[styles.leafChip, !leafKey && styles.leafChipActive]}
@@ -639,14 +627,13 @@ export default function WardrobeScreen() {
         </View>
       ) : null}
 
-      <View style={styles.body}>
-        {/* 左側：第二層小分類（手機版） */}
-        {!isDesktop ? (
-          <ScrollView
-            style={styles.sidebar}
-            contentContainerStyle={styles.sidebarContent}
-            showsVerticalScrollIndicator={false}
-          >
+      <View style={[styles.body, !isDesktop && styles.bodyMobile]}>
+        {/* 左側：第二層小分類（手機與電腦版） */}
+        <ScrollView
+          style={[styles.sidebar, isDesktop && styles.sidebarDesktop]}
+          contentContainerStyle={styles.sidebarContent}
+          showsVerticalScrollIndicator={false}
+        >
           <TouchableOpacity
             style={[styles.sideRow, !rootId && styles.sideRowActive]}
             onPress={() => chooseRoot(null)}
@@ -678,6 +665,46 @@ export default function WardrobeScreen() {
                   </Text>
                 </TouchableOpacity>
                 {renderMenuButton(c)}
+                {isDesktop &&
+                active &&
+                cats.some((row) => row.parent_id === c.id) ? (
+                  <View style={styles.sideLeaves}>
+                    {cats
+                      .filter((row) => row.parent_id === c.id)
+                      .map((leaf) => {
+                      const leafActive = leafKey === leaf.key;
+                      return (
+                        <TouchableOpacity
+                          key={leaf.id}
+                          style={[
+                            styles.sideLeaf,
+                            leafActive && styles.sideLeafActive,
+                          ]}
+                          onPress={() =>
+                            setLeafKey((current) =>
+                              current === leaf.key ? null : leaf.key
+                            )
+                          }
+                          onLongPress={
+                            manage ? () => openMenu(leaf) : undefined
+                          }
+                          delayLongPress={350}
+                          activeOpacity={0.75}
+                        >
+                          <Text
+                            style={[
+                              styles.sideLeafText,
+                              leafActive && styles.sideLeafTextActive,
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {leaf.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ) : null}
               </View>
             );
           })}
@@ -689,7 +716,6 @@ export default function WardrobeScreen() {
             <Text style={styles.sideAddText}>＋ 新增</Text>
           </TouchableOpacity>
         </ScrollView>
-        ) : null}
 
         {/* 右側：第三層瓷磚 + 物品網格 */}
         <View style={styles.pane}>
@@ -779,7 +805,7 @@ export default function WardrobeScreen() {
               {root.children.map((leaf) => {
                 const active = leafKey === leaf.key;
                 return (
-                  <View key={leaf.id} style={styles.tileWrap}>
+                  <View key={leaf.id} style={[styles.tileWrap, { width: tileWidth }]}>
                     <TouchableOpacity
                       style={[styles.tile, active && styles.tileActive]}
                       onPress={() =>
@@ -815,7 +841,7 @@ export default function WardrobeScreen() {
                   </View>
                 );
               })}
-              <View style={styles.tileWrap}>
+              <View style={[styles.tileWrap, { width: tileWidth }]}>
                 <TouchableOpacity
                   style={[styles.tile, styles.tileAdd]}
                   onPress={() =>
@@ -1507,41 +1533,18 @@ const styles = themedStyles((colors) => StyleSheet.create({
   manageBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   manageText: { fontSize: 12, fontWeight: "700", color: colors.text },
   manageTextActive: { color: "#fff" },
-  segment: {
-    flexDirection: "row",
-    backgroundColor: colors.card,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 3,
-    marginTop: 6,
-    marginHorizontal: 18,
-  },
-  segmentItem: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  segmentDesktop: {
-    alignSelf: "flex-start",
-    marginHorizontal: 0,
-    marginTop: 14,
-    height: 44,
-    padding: 3,
-  },
-  segmentWeb: {
-    alignSelf: "flex-start",
-    width: "100%",
-    maxWidth: 408,
-  },
   typeTabsDesktop: {
     flexDirection: "row",
     alignItems: "center",
     gap: 26,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
+    marginTop: 18,
+    marginBottom: 12,
+  },
+  typeTabsMobile: {
+    paddingHorizontal: 18,
+    gap: 20,
     marginTop: 18,
     marginBottom: 12,
   },
@@ -1575,6 +1578,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
   segmentText: { fontSize: 14, color: colors.sub, fontWeight: "600" },
   segmentTextActive: { color: "#fff", fontWeight: "700" },
   body: { flex: 1, flexDirection: "row", marginTop: 10 },
+  bodyMobile: { marginTop: 0 },
   chipsBlock: { marginTop: 12, marginBottom: 4 },
   chipsToolbar: {
     flexDirection: "row",
@@ -1641,8 +1645,23 @@ const styles = themedStyles((colors) => StyleSheet.create({
     flexShrink: 0,
     backgroundColor: "#f4f2ee",
   },
+  chipsRowHidden: { display: "none" },
+  sidebarDesktop: {
+    width: 168,
+    backgroundColor: "transparent",
+    paddingRight: 18,
+  },
   sidebarContent: { paddingBottom: 32, paddingTop: 4 },
   sideRowWrap: { position: "relative" },
+  sideLeaves: { paddingLeft: 14, paddingBottom: 6, gap: 1 },
+  sideLeaf: {
+    paddingVertical: 7,
+    paddingLeft: 10,
+    borderRadius: radius.sm,
+  },
+  sideLeafActive: { backgroundColor: colors.chip },
+  sideLeafText: { fontSize: 12, color: colors.faint, fontWeight: "500" },
+  sideLeafTextActive: { color: colors.text, fontWeight: "700" },
   sideRow: {
     paddingVertical: 14,
     paddingLeft: 14,
@@ -1661,7 +1680,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
     justifyContent: "center",
   },
   moreText: { fontSize: 14, color: colors.faint, fontWeight: "700" },
-  sideAdd: { paddingVertical: 14, paddingLeft: 14 },
+  sideAdd: { paddingVertical: 10, paddingLeft: 14 },
   sideAddText: { fontSize: 13, color: colors.sub, fontWeight: "600" },
   pane: { flex: 1 },
   paneCount: { fontSize: 11, fontWeight: "600", color: colors.sub },
@@ -1706,15 +1725,17 @@ const styles = themedStyles((colors) => StyleSheet.create({
   filterBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   filterText: { fontSize: 11, fontWeight: "600", color: colors.sub },
   filterTextActive: { color: "#fff" },
-  tileScroll: { flexGrow: 0, flexShrink: 0, height: 102, marginBottom: 6 },
+  tileScroll: { flexGrow: 0, flexShrink: 0 },
   tileRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
     paddingHorizontal: 14,
     paddingTop: 4,
     paddingBottom: 4,
-    gap: 10,
-    alignItems: "flex-start",
+    marginBottom: 16,
   },
-  tileWrap: { width: 96, alignItems: "center", position: "relative" },
+  tileWrap: { alignItems: "center", position: "relative" },
   tile: {
     width: "100%",
     height: 62,
@@ -1953,14 +1974,14 @@ const styles = themedStyles((colors) => StyleSheet.create({
   },
   errorText: { color: colors.danger, flex: 1, fontSize: 13 },
   retry: { color: colors.text, fontWeight: "700", fontSize: 13 },
-  grid: { paddingHorizontal: 14, paddingBottom: 40, gap: 18 },
+  grid: { paddingHorizontal: 14, paddingBottom: 40, gap: 14 },
   gridDesktop: { paddingHorizontal: 0, gap: 16, paddingTop: 8 },
   card: { flex: 1, backgroundColor: "transparent" },
   cardImg: {
     width: "100%",
     aspectRatio: 1,
     backgroundColor: "#f0efec",
-    borderRadius: radius.lg,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },

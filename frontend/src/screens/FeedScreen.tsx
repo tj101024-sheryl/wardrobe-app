@@ -13,8 +13,6 @@ import {View,
   RefreshControl,
   TextInput,
   Image,
-  Modal,
-  Pressable,
   Platform,
   NativeSyntheticEvent,
   NativeScrollEvent,
@@ -22,9 +20,8 @@ import {View,
 import { router, useFocusEffect } from "expo-router";
 import {
   Bookmark,
-  Check,
-  ChevronDown,
   Heart,
+  Play,
   Search,
   SlidersHorizontal,
   X,
@@ -32,18 +29,11 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { http } from "../api";
 import { getWithCache } from "../cache";
-import {
-  AUDIENCE_SHORT_LABEL,
-  BODY_TYPE_LABEL,
-  FeedResult,
-  LEVEL_LABEL,
-  LikeResult,
-  MAKEUP_LOOK_LABEL,
-  Outfit,
-  STYLE_LABEL,
-  fullUrl,
-} from "../types";
+import { FeedResult, LikeResult, Outfit, fullUrl } from "../types";
+import { groupsForDomain, optionLabel } from "../taxonomy";
 import { relativeDate } from "../date";
+import { PostGrid } from "../components/PostGrid";
+import { RATIO_VALUE, resolveLayout } from "../outfitLayouts";
 import FeedFilterSheet, {
   EMPTY_FEED_FILTERS,
   FeedDomain,
@@ -51,11 +41,13 @@ import FeedFilterSheet, {
   filterCount,
   filterKey,
 } from "../components/FeedFilterSheet";
+import { FeedFilterPanel } from "../components/FeedFilterPanel";
 import { useResponsive } from "../responsive";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 type Scope = "discover" | "following";
-type FormatFilter = "all" | "photo" | "video" | "tutorial";
+type FormatFilter = "all" | "photo" | "video";
 type SortFilter = "latest" | "popular";
 
 const PAGE_SIZE = 12;
@@ -66,19 +58,9 @@ const DOMAIN_TABS: { key: FeedDomain; label: string }[] = [
   { key: "outfit", label: "穿搭" },
   { key: "makeup", label: "妝容" },
   { key: "skincare", label: "保養" },
-  { key: "review", label: "產品推薦" },
-];
-
-const FORMAT_TABS: { key: FormatFilter; label: string }[] = [
-  { key: "all", label: "全部" },
-  { key: "photo", label: "圖文" },
-  { key: "video", label: "影片" },
-  { key: "tutorial", label: "教學" },
-];
-
-const SORT_OPTIONS: { key: SortFilter; label: string }[] = [
-  { key: "latest", label: "最新" },
-  { key: "popular", label: "最熱" },
+  { key: "hair", label: "髮型" },
+  { key: "accessories", label: "配件" },
+  { key: "life", label: "生活" },
 ];
 
 const PASTELS = [
@@ -101,12 +83,18 @@ function coverLabel(outfit: Outfit): string {
   const types = outfit.content_types ?? [];
   if (types.includes("makeup")) return "妝容照片";
   if (types.includes("skincare")) return "保養照片";
+  if (types.includes("unboxing")) return "開箱照片";
+  if (types.includes("vlog")) return "Vlog 封面";
+  if (types.includes("tutorial")) return "教學封面";
+  if (types.includes("review")) return "產品照片";
   return "穿搭照片";
 }
 
 function formatBadge(outfit: Outfit): string {
   if (outfit.video_url) return "影片";
   if ((outfit.content_types ?? []).includes("tutorial")) return "教學";
+  if ((outfit.content_types ?? []).includes("vlog")) return "Vlog";
+  if ((outfit.content_types ?? []).includes("unboxing")) return "開箱";
   return "";
 }
 
@@ -118,24 +106,32 @@ function buildQuery(params: Record<string, string | undefined>): string {
 }
 
 function filtersToLabels(filters: FeedFilterState): string[] {
-  const labels: string[] = [];
-  filters.audiences.forEach((value) => {
-    labels.push(AUDIENCE_SHORT_LABEL[value] ?? "");
-  });
-  filters.styles.forEach((value) => {
-    labels.push(STYLE_LABEL[value] ?? "");
-  });
-  if (filters.level !== "all") {
-    labels.push(LEVEL_LABEL[filters.level] ?? "");
+  return Object.entries(filters.details)
+    .flatMap(([group, values]) =>
+      values.map((value) => optionLabel(group, value))
+    )
+    .filter(Boolean);
+}
+
+function normalizeSavedFilters(raw: any): FeedFilterState {
+  if (!raw || typeof raw !== "object") return { details: {} };
+  if (raw.details && typeof raw.details === "object") {
+    return { details: raw.details };
   }
-  filters.occasions.forEach((value) => labels.push(value));
-  filters.bodyTypes.forEach((value) => {
-    labels.push(BODY_TYPE_LABEL[value] ?? "");
-  });
-  filters.makeupLooks.forEach((value) => {
-    labels.push(MAKEUP_LOOK_LABEL[value] ?? "");
-  });
-  return labels.filter(Boolean);
+  // 舊版儲存格式：audiences / styles / level / occasions / bodyTypes / tags
+  const details: Record<string, string[]> = {};
+  const add = (group: string, values: unknown) => {
+    if (Array.isArray(values) && values.length > 0) {
+      details[group] = values.map(String);
+    }
+  };
+  add("audience", raw.audiences);
+  add("style", raw.styles);
+  add("occasion", raw.occasions);
+  add("body", raw.bodyTypes);
+  add("tag", raw.tags);
+  if (raw.level && raw.level !== "all") details.level = [String(raw.level)];
+  return { details };
 }
 
 function FeedCard({
@@ -156,6 +152,9 @@ function FeedCard({
   onSave: () => void;
 }) {
   const image = outfit.photo_url || outfit.makeup_photo_url;
+  const hasGrid = (outfit.media?.length ?? 0) > 1;
+  const gridLayout = resolveLayout(outfit.layout_id, outfit.media.length);
+  const gridHeight = width / RATIO_VALUE[gridLayout.ratio];
   const badge = formatBadge(outfit);
   const level = outfit.level === "advanced" ? "進階" : "新手";
   const meta =
@@ -172,12 +171,19 @@ function FeedCard({
           style={[
             styles.cover,
             {
-              height: height ?? coverHeight(outfit),
+              height: hasGrid ? gridHeight : height ?? coverHeight(outfit),
               backgroundColor: PASTELS[outfit.id % PASTELS.length],
             },
           ]}
         >
-          {image ? (
+          {hasGrid ? (
+            <PostGrid
+              media={outfit.media}
+              layoutId={outfit.layout_id}
+              rounded={0}
+              onPressCell={onOpen}
+            />
+          ) : image ? (
             <Image
               source={{ uri: fullUrl(image) }}
               style={styles.coverImage}
@@ -189,6 +195,13 @@ function FeedCard({
           {badge ? (
             <View style={styles.darkBadge}>
               <Text style={styles.darkBadgeText}>{badge}</Text>
+            </View>
+          ) : null}
+          {outfit.video_url ? (
+            <View style={styles.playOverlay} pointerEvents="none">
+              <View style={styles.playCircle}>
+                <Play size={16} color="#fff" fill="#fff" strokeWidth={0} />
+              </View>
             </View>
           ) : null}
           <View style={styles.lightBadge}>
@@ -239,6 +252,7 @@ function FeedCard({
 
 export default function FeedScreen() {
   useThemeRefresh();
+  const insets = useSafeAreaInsets();
   const [scope, setScope] = useState<Scope>("discover");
   const [domain, setDomain] = useState<FeedDomain>("all");
   const [format, setFormat] = useState<FormatFilter>("all");
@@ -257,8 +271,6 @@ export default function FeedScreen() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [filterOpen, setFilterOpen] = useState(false);
-  const [sortOpen, setSortOpen] = useState(false);
-  const [formatOpen, setFormatOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [query, setQuery] = useState("");
@@ -266,11 +278,12 @@ export default function FeedScreen() {
 
   const { isDesktop, contentWidth } = useResponsive();
   const gridGap = isDesktop ? 16 : 12;
+  const gridWidth = isDesktop ? contentWidth - 300 : contentWidth;
   const columnCount = isDesktop
-    ? Math.max(2, Math.floor((contentWidth + gridGap) / (210 + gridGap)))
+    ? Math.max(2, Math.floor((gridWidth + gridGap) / (190 + gridGap)))
     : 2;
   const cardW = isDesktop
-    ? (contentWidth - gridGap * (columnCount - 1)) / columnCount
+    ? (gridWidth - gridGap * (columnCount - 1)) / columnCount
     : (contentWidth - 32 - gridGap * (columnCount - 1)) / columnCount;
   const desktopCardHeight = (cardW * 5) / 4;
 
@@ -280,8 +293,7 @@ export default function FeedScreen() {
       try {
         const raw = await AsyncStorage.getItem(SAVED_KEY);
         if (!cancelled && raw) {
-          const parsed = JSON.parse(raw) as Partial<FeedFilterState>;
-          setSavedFilter({ ...EMPTY_FEED_FILTERS, ...parsed });
+          setSavedFilter(normalizeSavedFilters(JSON.parse(raw)));
         }
       } catch {
         // 快取失敗不影響瀏覽
@@ -301,25 +313,15 @@ export default function FeedScreen() {
         content_type: domain === "all" ? undefined : domain,
         format: format === "all" ? undefined : format,
         sort: sort === "latest" ? undefined : sort,
-        audiences:
-          filters.audiences.length > 0
-            ? filters.audiences.join(",")
-            : undefined,
-        styles:
-          filters.styles.length > 0 ? filters.styles.join(",") : undefined,
-        level: filters.level === "all" ? undefined : filters.level,
-        occasions:
-          filters.occasions.length > 0
-            ? filters.occasions.join(",")
-            : undefined,
-        body_types:
-          filters.bodyTypes.length > 0
-            ? filters.bodyTypes.join(",")
-            : undefined,
-        makeup_looks:
-          filters.makeupLooks.length > 0
-            ? filters.makeupLooks.join(",")
-            : undefined,
+        audiences: filters.details.audience?.join(","),
+        styles: filters.details.style?.join(","),
+        level: filters.details.level?.[0],
+        occasions: filters.details.occasion?.join(","),
+        body_types: filters.details.body?.join(","),
+        skin_types: filters.details.skin?.join(","),
+        hair_lengths: filters.details.hair_length?.join(","),
+        accessory_kinds: filters.details.accessory_kind?.join(","),
+        tags: filters.details.tag?.join(","),
         q: query || undefined,
         limit: String(PAGE_SIZE),
       });
@@ -376,25 +378,15 @@ export default function FeedScreen() {
         scope,
         content_type: domain === "all" ? undefined : domain,
         format: format === "all" ? undefined : format,
-        audiences:
-          filters.audiences.length > 0
-            ? filters.audiences.join(",")
-            : undefined,
-        styles:
-          filters.styles.length > 0 ? filters.styles.join(",") : undefined,
-        level: filters.level === "all" ? undefined : filters.level,
-        occasions:
-          filters.occasions.length > 0
-            ? filters.occasions.join(",")
-            : undefined,
-        body_types:
-          filters.bodyTypes.length > 0
-            ? filters.bodyTypes.join(",")
-            : undefined,
-        makeup_looks:
-          filters.makeupLooks.length > 0
-            ? filters.makeupLooks.join(",")
-            : undefined,
+        audiences: filters.details.audience?.join(","),
+        styles: filters.details.style?.join(","),
+        level: filters.details.level?.[0],
+        occasions: filters.details.occasion?.join(","),
+        body_types: filters.details.body?.join(","),
+        skin_types: filters.details.skin?.join(","),
+        hair_lengths: filters.details.hair_length?.join(","),
+        accessory_kinds: filters.details.accessory_kind?.join(","),
+        tags: filters.details.tag?.join(","),
         q: query || undefined,
         cursor: String(nextCursor),
         limit: String(PAGE_SIZE),
@@ -421,13 +413,16 @@ export default function FeedScreen() {
   function switchDomain(next: FeedDomain) {
     if (next === domain) return;
     setDomain(next);
-    setFilters((prev) => ({
-      ...prev,
-      bodyTypes:
-        next === "outfit" || next === "all" ? prev.bodyTypes : [],
-      makeupLooks:
-        next === "makeup" || next === "all" ? prev.makeupLooks : [],
-    }));
+    setFilters((prev) => {
+      const allowed = new Set<string>(groupsForDomain(next));
+      return {
+        details: Object.fromEntries(
+          Object.entries(prev.details).filter(([group]) =>
+            allowed.has(group)
+          )
+        ),
+      };
+    });
     resetList();
   }
 
@@ -546,67 +541,22 @@ export default function FeedScreen() {
 
   const activeChips = useMemo(() => {
     const chips: { key: string; label: string; remove: () => void }[] = [];
-    filters.audiences.forEach((value) => {
-      chips.push({
-        key: `audience-${value}`,
-        label: AUDIENCE_SHORT_LABEL[value] ?? value,
-        remove: () =>
-          setFilters((prev) => ({
-            ...prev,
-            audiences: prev.audiences.filter((x) => x !== value),
-          })),
-      });
-    });
-    filters.styles.forEach((value) => {
-      chips.push({
-        key: `style-${value}`,
-        label: STYLE_LABEL[value] ?? value,
-        remove: () =>
-          setFilters((prev) => ({
-            ...prev,
-            styles: prev.styles.filter((x) => x !== value),
-          })),
-      });
-    });
-    if (filters.level !== "all") {
-      chips.push({
-        key: "level",
-        label: LEVEL_LABEL[filters.level] ?? filters.level,
-        remove: () =>
-          setFilters((prev) => ({ ...prev, level: "all" })),
-      });
-    }
-    filters.occasions.forEach((value) => {
-      chips.push({
-        key: `occasion-${value}`,
-        label: value,
-        remove: () =>
-          setFilters((prev) => ({
-            ...prev,
-            occasions: prev.occasions.filter((x) => x !== value),
-          })),
-      });
-    });
-    filters.bodyTypes.forEach((value) => {
-      chips.push({
-        key: `body-${value}`,
-        label: BODY_TYPE_LABEL[value] ?? value,
-        remove: () =>
-          setFilters((prev) => ({
-            ...prev,
-            bodyTypes: prev.bodyTypes.filter((x) => x !== value),
-          })),
-      });
-    });
-    filters.makeupLooks.forEach((value) => {
-      chips.push({
-        key: `look-${value}`,
-        label: MAKEUP_LOOK_LABEL[value] ?? value,
-        remove: () =>
-          setFilters((prev) => ({
-            ...prev,
-            makeupLooks: prev.makeupLooks.filter((x) => x !== value),
-          })),
+    Object.entries(filters.details).forEach(([group, values]) => {
+      values.forEach((value) => {
+        chips.push({
+          key: `${group}-${value}`,
+          label: optionLabel(group, value),
+          remove: () =>
+            setFilters((prev) => {
+              const next = { ...prev.details };
+              const remaining = (next[group] ?? []).filter(
+                (item) => item !== value
+              );
+              if (remaining.length) next[group] = remaining;
+              else delete next[group];
+              return { details: next };
+            }),
+        });
       });
     });
     if (query) {
@@ -622,10 +572,6 @@ export default function FeedScreen() {
   const facetCount = filterCount(filters);
   const savedMatches =
     !!savedFilter && filterKey(savedFilter) === filterKey(filters);
-  const formatLabel =
-    format === "all"
-      ? "全部類型"
-      : FORMAT_TABS.find((tab) => tab.key === format)?.label ?? "全部類型";
   const scopeTabs = (
     <>
       {(
@@ -662,11 +608,19 @@ export default function FeedScreen() {
         if (heights[i] < heights[column]) column = i;
       }
       cols[column].push(outfit);
-      heights[column] +=
-        (isDesktop ? desktopCardHeight : coverHeight(outfit)) + 96;
+      const gridCover =
+        (outfit.media?.length ?? 0) > 1
+          ? cardW /
+            RATIO_VALUE[
+              resolveLayout(outfit.layout_id, outfit.media.length).ratio
+            ]
+          : isDesktop
+          ? desktopCardHeight
+          : coverHeight(outfit);
+      heights[column] += gridCover + 96;
     });
     return cols;
-  }, [items, columnCount, isDesktop, desktopCardHeight]);
+  }, [items, columnCount, isDesktop, desktopCardHeight, cardW]);
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
     const { layoutMeasurement, contentOffset, contentSize } =
@@ -708,6 +662,7 @@ export default function FeedScreen() {
         contentContainerStyle={[
           styles.content,
           isDesktop && styles.contentDesktop,
+          !isDesktop && { paddingTop: Math.max(insets.top + 6, 12) },
         ]}
         refreshControl={
           <RefreshControl
@@ -723,9 +678,31 @@ export default function FeedScreen() {
         scrollEventThrottle={200}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
+        {isDesktop ? (
+          <View style={styles.desktopPanel}>
+            <FeedFilterPanel
+              domain={domain}
+              value={filters}
+              format={format}
+              sort={sort}
+              onChange={(next) => {
+                setFilters(next);
+                resetList();
+              }}
+              onFormat={switchFormat}
+              onSort={(next) => {
+                if (next === sort) return;
+                setSort(next);
+                resetList();
+              }}
+            />
+          </View>
+        ) : null}
+        <View style={[styles.header, !isDesktop && styles.headerMobile]}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>動態</Text>
+            <Text style={[styles.title, !isDesktop && styles.titleMobile]}>
+              動態
+            </Text>
             <Text style={styles.sub}>看看別人今天穿什麼，也分享你的</Text>
           </View>
           {isDesktop ? (
@@ -743,14 +720,32 @@ export default function FeedScreen() {
               </TouchableOpacity>
             </View>
           ) : (
-            <TouchableOpacity
-              style={styles.searchBtn}
-              onPress={() => setSearchOpen((value) => !value)}
-              activeOpacity={0.8}
-              accessibilityLabel="搜尋"
-            >
-              <Search size={19} color={colors.text} strokeWidth={2} />
-            </TouchableOpacity>
+            <View style={styles.headerRight}>
+              <TouchableOpacity
+                style={styles.searchBtn}
+                onPress={() => setSearchOpen((value) => !value)}
+                activeOpacity={0.8}
+                accessibilityLabel="搜尋"
+              >
+                <Search size={19} color={colors.text} strokeWidth={2} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.filterBtn,
+                  facetCount > 0 && styles.filterBtnActive,
+                ]}
+                onPress={() => setFilterOpen(true)}
+                activeOpacity={0.85}
+              >
+                <SlidersHorizontal size={14} color={colors.text} strokeWidth={2} />
+                <Text style={styles.filterText}>篩選</Text>
+                {facetCount > 0 ? (
+                  <View style={styles.filterBadge}>
+                    <Text style={styles.filterBadgeText}>{facetCount}</Text>
+                  </View>
+                ) : null}
+              </TouchableOpacity>
+            </View>
           )}
         </View>
 
@@ -776,7 +771,7 @@ export default function FeedScreen() {
         ) : null}
 
         {!isDesktop ? (
-          <View style={styles.segment}>{scopeTabs}</View>
+          <View style={[styles.segment, styles.segmentMobile]}>{scopeTabs}</View>
         ) : null}
 
         <View style={isDesktop ? styles.filtersRow : undefined}>
@@ -807,107 +802,7 @@ export default function FeedScreen() {
               );
             })}
           </ScrollView>
-
-          {isDesktop ? (
-            <View style={styles.desktopControls}>
-              <TouchableOpacity
-                style={styles.selectBtn}
-                onPress={() => setFormatOpen(true)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.selectText}>{formatLabel}</Text>
-                <ChevronDown size={13} color={colors.sub} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.selectBtn}
-                onPress={() => setSortOpen(true)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.selectText}>
-                  {sort === "latest" ? "最新" : "最熱"}
-                </Text>
-                <ChevronDown size={13} color={colors.sub} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.filterBtn,
-                  facetCount > 0 && styles.filterBtnActive,
-                ]}
-                onPress={() => setFilterOpen(true)}
-                activeOpacity={0.85}
-              >
-                <SlidersHorizontal size={14} color={colors.text} strokeWidth={2} />
-                <Text style={styles.filterText}>篩選</Text>
-                {facetCount > 0 ? (
-                  <View style={styles.filterBadge}>
-                    <Text style={styles.filterBadgeText}>{facetCount}</Text>
-                  </View>
-                ) : null}
-              </TouchableOpacity>
-            </View>
-          ) : null}
         </View>
-
-        {!isDesktop ? (
-          <View style={styles.toolbar}>
-            <TouchableOpacity
-              style={[
-                styles.filterBtn,
-                facetCount > 0 && styles.filterBtnActive,
-              ]}
-              onPress={() => setFilterOpen(true)}
-              activeOpacity={0.85}
-            >
-              <SlidersHorizontal size={14} color={colors.text} strokeWidth={2} />
-              <Text style={styles.filterText}>篩選</Text>
-              {facetCount > 0 ? (
-                <View style={styles.filterBadge}>
-                  <Text style={styles.filterBadgeText}>{facetCount}</Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-
-            <View style={styles.formatTabs}>
-              {FORMAT_TABS.map((tab) => {
-                const active = format === tab.key;
-                return (
-                  <TouchableOpacity
-                    key={tab.key}
-                    style={styles.formatTab}
-                    onPress={() => switchFormat(tab.key)}
-                    activeOpacity={0.8}
-                  >
-                    <Text
-                      style={[
-                        styles.formatText,
-                        active && styles.formatTextActive,
-                      ]}
-                    >
-                      {tab.label}
-                    </Text>
-                    <View
-                      style={[
-                        styles.formatLine,
-                        active && styles.formatLineActive,
-                      ]}
-                    />
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <TouchableOpacity
-              style={styles.sortBtn}
-              onPress={() => setSortOpen(true)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.sortText}>
-                {sort === "latest" ? "最新" : "最熱"}
-              </Text>
-              <ChevronDown size={13} color={colors.sub} />
-            </TouchableOpacity>
-          </View>
-        ) : null}
 
         {activeChips.length > 0 ? (
           <View style={styles.activeRow}>
@@ -1030,88 +925,17 @@ export default function FeedScreen() {
         visible={filterOpen}
         domain={domain}
         value={filters}
+        format={format}
+        sort={sort}
+        onFormat={switchFormat}
+        onSort={(next) => {
+          if (next === sort) return;
+          setSort(next);
+          resetList();
+        }}
         onClose={() => setFilterOpen(false)}
         onApply={applyFilters}
       />
-
-      <Modal
-        visible={sortOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSortOpen(false)}
-      >
-        <Pressable
-          style={styles.sortBackdrop}
-          onPress={() => setSortOpen(false)}
-        >
-          <Pressable style={styles.sortCard} onPress={() => {}}>
-            <Text style={styles.sortTitle}>排序</Text>
-            {SORT_OPTIONS.map((option) => (
-              <TouchableOpacity
-                key={option.key}
-                style={styles.sortOption}
-                onPress={() => {
-                  setSort(option.key);
-                  setSortOpen(false);
-                  resetList();
-                }}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[
-                    styles.sortOptionText,
-                    sort === option.key && styles.sortOptionActive,
-                  ]}
-                >
-                  {option.label}
-                </Text>
-                {sort === option.key ? (
-                  <Check size={16} color={colors.text} />
-                ) : null}
-              </TouchableOpacity>
-            ))}
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      <Modal
-        visible={formatOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setFormatOpen(false)}
-      >
-        <Pressable
-          style={styles.sortBackdrop}
-          onPress={() => setFormatOpen(false)}
-        >
-          <Pressable style={styles.sortCard} onPress={() => {}}>
-            <Text style={styles.sortTitle}>內容類型</Text>
-            {FORMAT_TABS.map((option) => (
-              <TouchableOpacity
-                key={option.key}
-                style={styles.sortOption}
-                onPress={() => {
-                  switchFormat(option.key);
-                  setFormatOpen(false);
-                }}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[
-                    styles.sortOptionText,
-                    format === option.key && styles.sortOptionActive,
-                  ]}
-                >
-                  {option.label}
-                </Text>
-                {format === option.key ? (
-                  <Check size={16} color={colors.text} />
-                ) : null}
-              </TouchableOpacity>
-            ))}
-          </Pressable>
-        </Pressable>
-      </Modal>
     </>
   );
 }
@@ -1123,13 +947,25 @@ const styles = themedStyles((colors) => StyleSheet.create({
     paddingTop: Platform.OS === "web" ? 20 : 14,
     paddingBottom: 36,
   },
-  contentDesktop: { paddingHorizontal: 0, paddingTop: 24 },
+  contentDesktop: {
+    paddingHorizontal: 0,
+    paddingTop: 24,
+    paddingRight: 300,
+    position: "relative",
+  },
+  desktopPanel: {
+    position: "absolute",
+    right: 0,
+    top: 126,
+    width: 276,
+  },
   header: {
     flexDirection: "row",
     alignItems: "flex-start",
     paddingHorizontal: 2,
     paddingBottom: 12,
   },
+  headerMobile: { paddingBottom: 8 },
   headerRight: {
     flexDirection: "row",
     alignItems: "center",
@@ -1167,6 +1003,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
   },
   selectText: { fontSize: 11, fontWeight: "700", color: colors.text },
   title: { ...type.display, color: colors.text },
+  titleMobile: { fontSize: 26, lineHeight: 32 },
   sub: { ...type.caption, color: colors.sub, marginTop: 5 },
   searchBtn: {
     width: 40,
@@ -1203,6 +1040,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
     padding: 3,
     marginBottom: 12,
   },
+  segmentMobile: { marginBottom: 8 },
   segmentItem: {
     flex: 1,
     alignItems: "center",
@@ -1237,6 +1075,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
     marginTop: 12,
     marginBottom: 8,
   },
+  toolbarMobile: { marginTop: 8, marginBottom: 6 },
   filterBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -1384,6 +1223,24 @@ const styles = themedStyles((colors) => StyleSheet.create({
     paddingVertical: 4,
   },
   darkBadgeText: { fontSize: 9, fontWeight: "700", color: "#fff" },
+  playOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  playCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(0,0,0,0.42)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingLeft: 3,
+  },
   lightBadge: {
     position: "absolute",
     right: 8,

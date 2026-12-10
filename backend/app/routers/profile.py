@@ -12,6 +12,7 @@ from ..schemas import (
     ThermalSampleOut,
 )
 from ..services.thermal import combined_offset, learned_offset
+from ..taxonomy import AUDIENCE_IDS
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 
@@ -72,6 +73,12 @@ def _clean(data: BodyProfileIn) -> dict:
             else "regular"
         ),
         "body_shape": (data.body_shape or "").strip()[:30],
+        "body_type": (data.body_type or "").strip()[:20],
+        "audiences": [
+            value
+            for value in dict.fromkeys(data.audiences or [])
+            if value in AUDIENCE_IDS
+        ],
         "measurements": data.measurements or {},
         "sizes": sizes,
     }
@@ -84,6 +91,8 @@ def _default() -> BodyProfileOut:
         size_system="unisex",
         fit_preference="regular",
         body_shape="",
+        body_type="",
+        audiences=[],
         measurements={},
         sizes={},
         updated_at=None,

@@ -18,6 +18,8 @@ export type BodyProfile = {
   size_system: SizeSystem;
   fit_preference: FitPreference;
   body_shape: string;
+  body_type: string;
+  audiences: string[];
   measurements: Record<string, number>;
   sizes: Partial<Record<SizeCategory, CategorySizePreference>>;
   updated_at?: string | null;
@@ -29,6 +31,8 @@ export const DEFAULT_BODY_PROFILE: BodyProfile = {
   size_system: "unisex",
   fit_preference: "regular",
   body_shape: "",
+  body_type: "",
+  audiences: [],
   measurements: {},
   sizes: {},
 };

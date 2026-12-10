@@ -118,6 +118,11 @@ class PreferencesOut(BaseModel):
     quiet_start: str = "22:00"
     quiet_end: str = "08:00"
     reduce_motion: bool = False
+    cold_max_c: int = 15
+    hot_min_c: int = 28
+    weather_city: str = ""
+    weather_lat: float | None = None
+    weather_lon: float | None = None
 
 
 class PreferencesUpdate(BaseModel):
@@ -133,6 +138,11 @@ class PreferencesUpdate(BaseModel):
     quiet_start: str | None = None
     quiet_end: str | None = None
     reduce_motion: bool | None = None
+    cold_max_c: int | None = None
+    hot_min_c: int | None = None
+    weather_city: str | None = None
+    weather_lat: float | None = None
+    weather_lon: float | None = None
 
 
 class ThermalSampleOut(BaseModel):
@@ -182,6 +192,8 @@ class BodyProfileIn(BaseModel):
     size_system: str = "unisex"
     fit_preference: str = "regular"
     body_shape: str = ""
+    body_type: str = ""
+    audiences: list[str] = Field(default_factory=list)
     measurements: dict = {}
     sizes: dict[str, SizePreferenceModel] = {}
 
@@ -344,18 +356,31 @@ class OutfitCreate(BaseModel):
     date: str = ""
     notes: str = ""
     occasion: str = ""
+    occasions: list[str] = Field(default_factory=list)
     audience: str = "unisex"
+    audiences: list[str] = Field(default_factory=list)
     content_types: list[str] = Field(default_factory=list)
     styles: list[str] = Field(default_factory=list)
     level: str = "beginner"
     body_types: list[str] = Field(default_factory=list)
     makeup_looks: list[str] = Field(default_factory=list)
+    skin_types: list[str] = Field(default_factory=list)
+    hair_lengths: list[str] = Field(default_factory=list)
+    accessory_kinds: list[str] = Field(default_factory=list)
     video_url: str | None = None
     visibility: str = "public"
     makeup_visibility: str = "public"
     photo_path: str | None = None
     makeup_photo_path: str | None = None
     layout_mode: str = "list"
+    topics: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+    layout_id: str = ""
+    media: list[str] = Field(default_factory=list)
+    cover_url: str | None = None
+    kind: str = "post"
+    source: str = "post"
+    is_hidden: bool = False
     weather: dict = Field(default_factory=dict)
     canvas_data: dict = Field(default_factory=dict)
     items: list[OutfitItemIn] = Field(default_factory=list)
@@ -367,18 +392,31 @@ class OutfitUpdate(BaseModel):
     date: str | None = None
     notes: str | None = None
     occasion: str | None = None
+    occasions: list[str] | None = None
     audience: str | None = None
+    audiences: list[str] | None = None
     content_types: list[str] | None = None
     styles: list[str] | None = None
     level: str | None = None
     body_types: list[str] | None = None
     makeup_looks: list[str] | None = None
+    skin_types: list[str] | None = None
+    hair_lengths: list[str] | None = None
+    accessory_kinds: list[str] | None = None
     video_url: str | None = None
     visibility: str | None = None
     makeup_visibility: str | None = None
     photo_path: str | None = None
     makeup_photo_path: str | None = None
     layout_mode: str | None = None
+    topics: list[str] | None = None
+    tags: list[str] | None = None
+    layout_id: str | None = None
+    media: list[str] | None = None
+    cover_url: str | None = None
+    kind: str | None = None
+    source: str | None = None
+    is_hidden: bool | None = None
     weather: dict | None = None
     canvas_data: dict | None = None
     items: list[OutfitItemIn] | None = None
@@ -395,14 +433,34 @@ class OutfitOut(BaseModel):
     notes: str
     occasion: str
     audience: str = "unisex"
+    audiences: list[str] = Field(default_factory=list)
     content_types: list[str] = Field(default_factory=list)
     styles: list[str] = Field(default_factory=list)
     level: str = "beginner"
     body_types: list[str] = Field(default_factory=list)
     makeup_looks: list[str] = Field(default_factory=list)
+    skin_types: list[str] = Field(default_factory=list)
+    hair_lengths: list[str] = Field(default_factory=list)
+    accessory_kinds: list[str] = Field(default_factory=list)
     video_url: str | None = None
     weather: dict | None = None
     layout_mode: str
+    topics: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+    layout_id: str = ""
+    media: list[str] = Field(default_factory=list)
+    cover_url: str | None = None
+    kind: str = "post"
+    source: str = "post"
+    season: str = ""
+    weather_tag: str = ""
+    occasions: list[str] = Field(default_factory=list)
+    seasons: list[str] = Field(default_factory=list)
+    weather_tags: list[str] = Field(default_factory=list)
+    temp_c: float | None = None
+    weather_confirmed: bool = False
+    is_hidden: bool = False
+    post_id: int | None = None
     canvas_data: dict = Field(default_factory=dict)
     visibility: str
     makeup_visibility: str = "public"
@@ -436,6 +494,52 @@ class OutfitCalendarDay(BaseModel):
     count: int
     outfit_ids: list[int] = Field(default_factory=list)
     statuses: list[str] = Field(default_factory=list)
+
+
+class RecordSaveIn(BaseModel):
+    photo_path: str | None = None
+    makeup_photo_path: str | None = None
+    items: list[OutfitItemIn] = Field(default_factory=list)
+    product_ids: list[int] = Field(default_factory=list)
+    styles: list[str] = Field(default_factory=list)
+    occasion: str = ""
+    season: str = ""
+    weather_tag: str = ""
+    occasions: list[str] = Field(default_factory=list)
+    seasons: list[str] = Field(default_factory=list)
+    weather_tags: list[str] = Field(default_factory=list)
+    temp_c: float | None = None
+    weather_confirmed: bool = False
+    topics: list[str] = Field(default_factory=list)
+    tags: list[str] = Field(default_factory=list)
+    is_hidden: bool = False
+    visibility: str = "public"
+    makeup_visibility: str = "public"
+    publish: bool = False
+
+
+class RecordSaveOut(BaseModel):
+    record: OutfitOut
+    post: OutfitOut | None = None
+
+
+class RecordCalendarDay(BaseModel):
+    date: str
+    record_id: int
+    is_hidden: bool = False
+    post_id: int | None = None
+    photo_url: str | None = None
+    makeup_photo_url: str | None = None
+    title: str = ""
+    styles: list[str] = Field(default_factory=list)
+    occasion: str = ""
+    season: str = ""
+    weather_tag: str = ""
+    occasions: list[str] = Field(default_factory=list)
+    seasons: list[str] = Field(default_factory=list)
+    weather_tags: list[str] = Field(default_factory=list)
+    temp_c: float | None = None
+    weather_confirmed: bool = False
 
 
 class OutfitTodayOut(BaseModel):
@@ -496,6 +600,14 @@ class WeatherCityOut(BaseModel):
     admin1: str = ""
     lat: float
     lon: float
+
+
+class WeatherDayOut(BaseModel):
+    date: str
+    temp_c: int
+    keys: list[str] = Field(default_factory=list)
+    text: str = ""
+    available: bool = True
 
 
 class RecommendationGroupsOut(BaseModel):
@@ -629,6 +741,33 @@ class CategoryReorderIn(BaseModel):
     item_type: str
     ids: list[int] = Field(min_length=1)
     parent_id: int | None = None
+
+
+class ContentCategoryOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: str
+    key: str = ""
+    name: str
+    is_system: bool = False
+    position: int
+    used_days: int = 0
+
+
+class ContentCategoryReorderIn(BaseModel):
+    kind: str = Field(pattern="^(style|occasion|season|weather)$")
+    ids: list[int]
+
+
+class ContentCategoryIn(BaseModel):
+    kind: str = Field(pattern="^(style|occasion|season|weather|custom)$")
+    name: str = Field(min_length=1, max_length=50)
+
+
+class ContentCategoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=50)
+    position: int | None = None
 
 
 class InspirationTagIn(BaseModel):

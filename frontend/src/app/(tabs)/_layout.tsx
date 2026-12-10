@@ -41,7 +41,7 @@ export default function TabsLayout() {
     <>
       <Tabs
       screenOptions={{
-        headerShown: !isDesktop,
+        headerShown: false,
         headerStyle: { backgroundColor: colors.bg },
         headerShadowVisible: false,
         headerTintColor: colors.text,

@@ -60,8 +60,8 @@ const styles = themedStyles((colors) =>
     card: {
       backgroundColor: colors.primary,
       borderRadius: radius.xl,
-      padding: 20,
-      marginBottom: 16,
+      padding: 16,
+      marginBottom: 12,
     },
     head: {
       flexDirection: "row",
@@ -83,8 +83,8 @@ const styles = themedStyles((colors) =>
       marginTop: 10,
     },
     heroNumber: {
-      fontSize: 56,
-      lineHeight: 60,
+      fontSize: 48,
+      lineHeight: 52,
       fontWeight: "900",
       color: "#fff",
     },
@@ -96,8 +96,8 @@ const styles = themedStyles((colors) =>
     },
     stats: {
       flexDirection: "row",
-      marginTop: 16,
-      paddingTop: 14,
+      marginTop: 12,
+      paddingTop: 10,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: "rgba(255,255,255,0.18)",
     },

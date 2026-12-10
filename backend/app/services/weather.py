@@ -170,6 +170,101 @@ def manual_weather(
     }
 
 
+def weather_keys_for_code(code: int | float | None, wind_kph: float = 0) -> list[str]:
+    """把 WMO 代碼轉成系統天氣代號；之後換天氣服務只要改這個函式。"""
+    try:
+        value = int(code or 0)
+    except (TypeError, ValueError):
+        value = 0
+    keys: list[str] = []
+    if value in {51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99}:
+        keys.append("weather:rain")
+    elif value in {2, 3, 45, 48}:
+        keys.append("weather:cloudy")
+    elif value in {0, 1}:
+        keys.append("weather:clear")
+    else:
+        keys.append("weather:cloudy")
+    if wind_kph >= 30:
+        keys.append("weather:windy")
+    return keys
+
+
+async def fetch_weather_day(
+    lat: float, lon: float, day: str, city: str | None = None
+) -> dict | None:
+    """取得某一天的天氣；取不到時回傳 None，呼叫端維持手動選取。
+
+    資料來源刻意包在這裡，之後換成其他服務或補上歷史資料都不用改畫面。
+    """
+    try:
+        target = date.fromisoformat(day)
+    except (TypeError, ValueError):
+        return None
+    today = date.today()
+    if target >= today:
+        try:
+            data = await fetch_weather(lat, lon, city)
+        except HTTPException:
+            return None
+        daily = next(
+            (row for row in data.get("daily") or [] if row.get("date") == day),
+            None,
+        )
+        if target == today:
+            current = data.get("current") or {}
+            temp = float(current.get("temp_c") or 0)
+            code = current.get("code")
+            wind = float(current.get("wind_kph") or 0)
+            text = str(current.get("text") or weather_text(code))
+        elif daily:
+            temp = round(
+                (float(daily.get("max_c") or 0) + float(daily.get("min_c") or 0))
+                / 2
+            )
+            code = daily.get("code")
+            wind = 0
+            text = str(daily.get("text") or weather_text(code))
+        else:
+            return None
+        return {
+            "date": day,
+            "temp_c": int(round(temp)),
+            "keys": weather_keys_for_code(code, wind),
+            "text": text,
+            "available": True,
+        }
+
+    url = (
+        "https://archive-api.open-meteo.com/v1/archive"
+        f"?latitude={lat}&longitude={lon}"
+        f"&start_date={day}&end_date={day}"
+        "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
+        "wind_speed_10m_max&timezone=auto"
+    )
+    try:
+        async with httpx.AsyncClient(timeout=18) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+            data = response.json()
+    except Exception:
+        return None
+    daily = data.get("daily") or {}
+    if not (daily.get("time") or []):
+        return None
+    high = float((daily.get("temperature_2m_max") or [0])[0] or 0)
+    low = float((daily.get("temperature_2m_min") or [0])[0] or 0)
+    code = (daily.get("weather_code") or [0])[0]
+    wind = float((daily.get("wind_speed_10m_max") or [0])[0] or 0)
+    return {
+        "date": day,
+        "temp_c": int(round((high + low) / 2)),
+        "keys": weather_keys_for_code(code, wind),
+        "text": weather_text(code),
+        "available": True,
+    }
+
+
 async def search_city(query: str) -> list[dict]:
     q = query.strip()
     if not q:

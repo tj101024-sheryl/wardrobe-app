@@ -1,8 +1,11 @@
 import re
+from calendar import monthrange
+from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from ..auth import get_current_user
@@ -25,6 +28,8 @@ from ..schemas import (
     FollowOut,
     NotificationSettingsIn,
     NotificationSettingsOut,
+    OutfitOut,
+    RecordCalendarDay,
     SocialLinkIn,
     SocialLinkOut,
     UserOut,
@@ -210,6 +215,168 @@ def export_me(
     )
 
 
+@router.get("/{user_id}/calendar", response_model=list[RecordCalendarDay])
+def user_calendar(
+    user_id: int,
+    year: int = Query(..., ge=2000, le=2100),
+    month: int = Query(..., ge=1, le=12),
+    viewer: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(404, "找不到使用者")
+    if not target.is_active and target.id != viewer.id:
+        raise HTTPException(404, "找不到使用者")
+    owner = target.id == viewer.id
+    start = date(year, month, 1)
+    end = date(year, month, monthrange(year, month)[1])
+    days: dict[str, RecordCalendarDay] = {}
+    record_dates: set[str] = set()
+
+    records = (
+        db.query(Outfit)
+        .filter(
+            Outfit.user_id == target.id,
+            Outfit.kind == "record",
+            Outfit.date >= start.isoformat(),
+            Outfit.date <= end.isoformat(),
+        )
+        .order_by(Outfit.date.asc())
+        .all()
+    )
+    for record in records:
+        record_dates.add(record.date)
+        if record.is_hidden and not owner:
+            continue
+        if not can_view_outfit(db, record, viewer):
+            continue
+        days[record.date] = RecordCalendarDay(
+            date=record.date,
+            record_id=record.id,
+            is_hidden=bool(record.is_hidden),
+            post_id=record.post_id,
+            photo_url=(
+                f"/files/uploads/{record.photo_path}"
+                if record.photo_path
+                else None
+            ),
+            makeup_photo_url=(
+                f"/files/uploads/{record.makeup_photo_path}"
+                if record.makeup_photo_path
+                else None
+            ),
+            title=record.title or "",
+            styles=[str(value) for value in (record.styles or [])],
+            occasion=record.occasion or "",
+            season=record.season or "",
+            weather_tag=record.weather_tag or "",
+            occasions=[str(value) for value in (record.occasions or [])]
+            or ([record.occasion] if record.occasion else []),
+            seasons=[str(value) for value in (record.seasons or [])]
+            or ([record.season] if record.season else []),
+            weather_tags=[str(value) for value in (record.weather_tags or [])]
+            or ([record.weather_tag] if record.weather_tag else []),
+            temp_c=record.temp_c,
+            weather_confirmed=bool(record.weather_confirmed),
+        )
+
+    posts = (
+        db.query(Outfit)
+        .filter(
+            Outfit.user_id == target.id,
+            Outfit.kind == "post",
+            Outfit.source == "record",
+            Outfit.date >= start.isoformat(),
+            Outfit.date <= end.isoformat(),
+        )
+        .order_by(Outfit.id.desc())
+        .all()
+    )
+    for post in posts:
+        if post.date in record_dates or post.date in days:
+            continue
+        if post.is_hidden and not owner:
+            continue
+        if not can_view_outfit(db, post, viewer):
+            continue
+        days[post.date] = RecordCalendarDay(
+            date=post.date,
+            record_id=post.id,
+            is_hidden=bool(post.is_hidden),
+            post_id=post.id,
+            photo_url=(
+                f"/files/uploads/{post.photo_path}"
+                if post.photo_path
+                else None
+            ),
+            makeup_photo_url=(
+                f"/files/uploads/{post.makeup_photo_path}"
+                if post.makeup_photo_path
+                else None
+            ),
+            title=post.title or "",
+            styles=[str(value) for value in (post.styles or [])],
+            occasion=post.occasion or "",
+            season=post.season or "",
+            weather_tag=post.weather_tag or "",
+            occasions=[str(value) for value in (post.occasions or [])]
+            or ([post.occasion] if post.occasion else []),
+            seasons=[str(value) for value in (post.seasons or [])]
+            or ([post.season] if post.season else []),
+            weather_tags=[str(value) for value in (post.weather_tags or [])]
+            or ([post.weather_tag] if post.weather_tag else []),
+            temp_c=post.temp_c,
+            weather_confirmed=bool(post.weather_confirmed),
+        )
+
+    return [days[key] for key in sorted(days)]
+
+
+@router.get("/{user_id}/records", response_model=list[OutfitOut])
+def user_records(
+    user_id: int,
+    viewer: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    limit: int = Query(2000, ge=1, le=5000),
+):
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(404, "找不到使用者")
+    if not target.is_active and target.id != viewer.id:
+        raise HTTPException(404, "找不到使用者")
+    rows = (
+        db.query(Outfit)
+        .options(
+            joinedload(Outfit.owner),
+            joinedload(Outfit.items).joinedload(OutfitItem.item),
+            joinedload(Outfit.products).joinedload(OutfitProduct.item),
+        )
+        .filter(
+            Outfit.user_id == target.id,
+            or_(
+                Outfit.kind == "record",
+                and_(Outfit.kind == "post", Outfit.source == "record"),
+            ),
+        )
+        .order_by(Outfit.date.desc(), Outfit.id.desc())
+        .limit(limit)
+        .all()
+    )
+    by_date: dict[str, Outfit] = {}
+    for row in rows:
+        existing = by_date.get(row.date)
+        if existing is None or (existing.kind != "record" and row.kind == "record"):
+            by_date[row.date] = row
+    return [
+        _to_out(row, viewer)
+        for row in sorted(
+            by_date.values(), key=lambda item: (item.date, item.id), reverse=True
+        )
+        if can_view_outfit(db, row, viewer)
+    ]
+
+
 @router.get("/{user_id}", response_model=UserProfileOut)
 def get_user_profile(
     user_id: int,
@@ -229,7 +396,7 @@ def get_user_profile(
             joinedload(Outfit.items).joinedload(OutfitItem.item),
             joinedload(Outfit.products).joinedload(OutfitProduct.item),
         )
-        .filter(Outfit.user_id == target.id)
+        .filter(Outfit.user_id == target.id, Outfit.kind == "post")
         .order_by(Outfit.id.desc())
         .limit(60)
         .all()

@@ -20,6 +20,8 @@ def is_following(db: Session, follower_id: int, following_id: int) -> bool:
 def can_view_outfit(db: Session, outfit: Outfit, viewer: User) -> bool:
     if outfit.user_id == viewer.id:
         return True
+    if getattr(outfit, "is_hidden", False):
+        return False
     if outfit.visibility == "public":
         return True
     if outfit.visibility == "followers":

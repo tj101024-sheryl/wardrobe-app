@@ -9,8 +9,9 @@ from ..auth import get_current_user
 from ..color_utils import family_from_text
 from ..config import CUTOUT_DIR, UPLOAD_DIR
 from ..database import get_db
-from ..models import Item, User
+from ..models import Item, Outfit, OutfitItem, OutfitProduct, User
 from ..schemas import ItemCreate, ItemOut, ItemUpdate
+from ..services.social import can_view_makeup, can_view_outfit
 
 router = APIRouter(prefix="/items", tags=["items"])
 
@@ -160,6 +161,43 @@ async def _save_upload(
     db.commit()
     db.refresh(item)
     return item
+
+
+@router.get("/{item_id}", response_model=ItemOut)
+def get_item(
+    item_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = db.get(Item, item_id)
+    if not item:
+        raise HTTPException(404, "找不到項目")
+    if item.user_id == user.id:
+        return item_to_out(item)
+
+    linked = (
+        db.query(Outfit)
+        .join(OutfitItem, OutfitItem.outfit_id == Outfit.id)
+        .filter(OutfitItem.item_id == item_id)
+        .all()
+    )
+    for outfit in linked:
+        if can_view_outfit(db, outfit, user):
+            return item_to_out(item)
+
+    products = (
+        db.query(Outfit)
+        .join(OutfitProduct, OutfitProduct.outfit_id == Outfit.id)
+        .filter(OutfitProduct.item_id == item_id)
+        .all()
+    )
+    for outfit in products:
+        if can_view_outfit(db, outfit, user) and can_view_makeup(
+            db, outfit, user
+        ):
+            return item_to_out(item)
+
+    raise HTTPException(404, "找不到項目")
 
 
 @router.patch("/{item_id}", response_model=ItemOut)

@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { AuthProvider } from "../auth";
+import { ClassificationProvider } from "../classification";
 import AddSheet from "../components/AddSheet";
 import { DesktopSidebar } from "../components/DesktopSidebar";
 import { PhoneFrame } from "../components/PhoneFrame";
@@ -16,7 +17,9 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <ThemeProvider>
-        <RootLayoutInner />
+        <ClassificationProvider>
+          <RootLayoutInner />
+        </ClassificationProvider>
       </ThemeProvider>
     </AuthProvider>
   );
@@ -48,9 +51,10 @@ function RootLayoutInner() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="scrape" options={{ title: "貼連結抓圖" }} />
           <Stack.Screen name="upload" options={{ title: "新增項目" }} />
+          <Stack.Screen name="post/new" options={{ headerShown: false }} />
           <Stack.Screen name="item/[id]" options={{ title: "項目資訊" }} />
           <Stack.Screen name="user/[id]" options={{ title: "個人檔案" }} />
-          <Stack.Screen name="outfit/edit" options={{ title: "記錄這天" }} />
+          <Stack.Screen name="outfit/edit" options={{ title: "記錄今天" }} />
           <Stack.Screen name="outfit/[id]" options={{ title: "這天的紀錄" }} />
           <Stack.Screen name="outfits/calendar" options={{ title: "穿搭日曆" }} />
           <Stack.Screen name="outfits/pending" options={{ title: "待確認穿搭" }} />

@@ -262,6 +262,11 @@ export default function InspirationScreen() {
       quiet_start: prefs?.quiet_start ?? "22:00",
       quiet_end: prefs?.quiet_end ?? "08:00",
       reduce_motion: prefs?.reduce_motion ?? false,
+      cold_max_c: prefs?.cold_max_c ?? 15,
+      hot_min_c: prefs?.hot_min_c ?? 28,
+      weather_city: prefs?.weather_city ?? "",
+      weather_lat: prefs?.weather_lat ?? null,
+      weather_lon: prefs?.weather_lon ?? null,
     };
     setPrefs(updated);
     void http

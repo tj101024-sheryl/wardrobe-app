@@ -6,13 +6,17 @@ from ..auth import get_current_user
 from ..database import get_db
 from ..models import Follow, Like, Outfit, OutfitItem, OutfitProduct, User
 from ..schemas import FeedOut
-from .outfits import (
-    AUDIENCES,
-    BODY_TYPES,
-    MAKEUP_LOOKS,
-    STYLES,
-    _to_out,
+from ..taxonomy import (
+    ACCESSORY_KIND_IDS,
+    AUDIENCE_IDS,
+    BODY_IDS,
+    HAIR_LENGTH_IDS,
+    OCCASION_IDS,
+    SKIN_IDS,
+    STYLE_IDS,
+    TAG_IDS,
 )
+from .outfits import _to_out
 
 router = APIRouter(prefix="/feed", tags=["feed"])
 
@@ -39,13 +43,23 @@ def get_feed(
     audience: str = Query("all", pattern="^(all|male|female|unisex)$"),
     audiences: str | None = None,
     content_type: str = Query(
-        "all", pattern="^(all|outfit|makeup|skincare|tutorial|review)$"
+        "all",
+        pattern=(
+            "^(all|outfit|makeup|skincare|hair|accessories|life|tutorial|"
+            "review|unboxing|vlog|thoughts|comparison|remake|inspiration|"
+            "question|deal|secondhand|sustainable|date|work|travel|sport|"
+            "season|fragrance|home)$"
+        ),
     ),
-    format: str = Query("all", pattern="^(all|photo|video|tutorial)$"),
+    tags: str | None = None,
+    format: str = Query("all", pattern="^(all|photo|video)$"),
     styles: str | None = None,
     level: str = Query("all", pattern="^(all|beginner|advanced)$"),
     occasions: str | None = None,
     body_types: str | None = None,
+    skin_types: str | None = None,
+    hair_lengths: str | None = None,
+    accessory_kinds: str | None = None,
     makeup_looks: str | None = None,
     q: str | None = None,
     sort: str = Query("latest", pattern="^(latest|popular)$"),
@@ -61,6 +75,7 @@ def get_feed(
             joinedload(Outfit.items).joinedload(OutfitItem.item),
             joinedload(Outfit.products).joinedload(OutfitProduct.item),
         )
+        .filter(Outfit.kind == "post", Outfit.is_hidden.is_(False))
     )
 
     if scope == "following":
@@ -80,11 +95,23 @@ def get_feed(
     else:
         query = query.filter(Outfit.visibility == "public")
 
-    audience_values = [value for value in _csv(audiences) if value in AUDIENCES]
+    audience_values = [
+        value for value in _csv(audiences) if value in AUDIENCE_IDS
+    ]
     if audience_values:
-        query = query.filter(Outfit.audience.in_(audience_values))
+        query = query.filter(
+            or_(
+                _json_any("audiences", audience_values),
+                Outfit.audience.in_(audience_values),
+            )
+        )
     elif audience != "all":
-        query = query.filter(Outfit.audience == audience)
+        query = query.filter(
+            or_(
+                _json_any("audiences", [audience]),
+                Outfit.audience == audience,
+            )
+        )
 
     if content_type != "all":
         query = query.filter(
@@ -94,6 +121,10 @@ def get_feed(
             ).bindparams(content_type=content_type)
         )
 
+    tag_values = [value for value in _csv(tags) if value in TAG_IDS]
+    if tag_values:
+        query = query.filter(_json_any("tags", tag_values))
+
     if format == "video":
         query = query.filter(
             Outfit.video_url.isnot(None), Outfit.video_url != ""
@@ -102,36 +133,49 @@ def get_feed(
         query = query.filter(
             or_(Outfit.video_url.is_(None), Outfit.video_url == "")
         )
-    elif format == "tutorial":
-        query = query.filter(
-            text(
-                "EXISTS (SELECT 1 FROM json_each(outfits.content_types) "
-                "WHERE json_each.value = 'tutorial')"
-            )
-        )
 
-    style_values = [value for value in _csv(styles) if value in STYLES]
+    style_values = [
+        value for value in _csv(styles) if value in STYLE_IDS
+    ]
     if style_values:
         query = query.filter(_json_any("styles", style_values))
 
     if level != "all":
         query = query.filter(Outfit.level == level)
 
-    occasion_values = _csv(occasions)
-    if occasion_values:
-        query = query.filter(Outfit.occasion.in_(occasion_values))
-
-    body_values = [
-        value for value in _csv(body_types) if value in BODY_TYPES
+    occasion_values = [
+        value for value in _csv(occasions) if value in OCCASION_IDS
     ]
+    if occasion_values:
+        query = query.filter(
+            or_(
+                _json_any("occasions", occasion_values),
+                Outfit.occasion.in_(occasion_values),
+            )
+        )
+
+    body_values = [value for value in _csv(body_types) if value in BODY_IDS]
     if body_values:
         query = query.filter(_json_any("body_types", body_values))
 
-    look_values = [
-        value for value in _csv(makeup_looks) if value in MAKEUP_LOOKS
+    skin_values = [
+        value for value in _csv(skin_types) if value in SKIN_IDS
     ]
-    if look_values:
-        query = query.filter(_json_any("makeup_looks", look_values))
+    if skin_values:
+        query = query.filter(_json_any("skin_types", skin_values))
+
+    hair_values = [
+        value for value in _csv(hair_lengths) if value in HAIR_LENGTH_IDS
+    ]
+    if hair_values:
+        query = query.filter(_json_any("hair_lengths", hair_values))
+
+    kind_values = [
+        value for value in _csv(accessory_kinds)
+        if value in ACCESSORY_KIND_IDS
+    ]
+    if kind_values:
+        query = query.filter(_json_any("accessory_kinds", kind_values))
 
     if q and q.strip():
         term = f"%{q.strip()}%"

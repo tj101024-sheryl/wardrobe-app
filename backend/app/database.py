@@ -31,9 +31,22 @@ def init_db():
 
 def _migrate():
     """SQLite 簡易遷移：缺欄位就補上；舊單層使用者重建為三層分類樹。"""
+    import json
+    import shutil
     import sqlite3
+    from datetime import datetime
 
     from .defaults import DEFAULT_TREE, ITEM_TYPE_OTHER_KEY, OLD_DEFAULT_KEYS
+    from .taxonomy import (
+        AUDIENCE_IDS,
+        BODY_SHAPE_TO_BODY_TYPE,
+        GROUP_IDS,
+        LEGACY_OCCASION,
+        LEGACY_STYLE,
+        OCCASION_IDS,
+        TAG_TO_OCCASION,
+        TOPIC_IDS,
+    )
 
     conn = sqlite3.connect(DB_PATH)
     try:
@@ -89,6 +102,17 @@ def _migrate():
             )
 
         ocols = {row[1] for row in cur.execute("PRAGMA table_info(outfits)")}
+        needs_detail_migration = "audiences" not in ocols or "skin_types" not in ocols
+        if needs_detail_migration:
+            conn.commit()
+            backup = DB_PATH.with_name(
+                f"{DB_PATH.stem}.backup-{datetime.now():%Y%m%d-%H%M%S}{DB_PATH.suffix}"
+            )
+            try:
+                shutil.copy2(DB_PATH, backup)
+            except OSError:
+                # 備份失敗時不要冒險改資料
+                raise
         if "status" not in ocols:
             cur.execute(
                 "ALTER TABLE outfits ADD COLUMN status VARCHAR(20) DEFAULT 'draft'"
@@ -190,10 +214,262 @@ def _migrate():
         )
         cur.execute("UPDATE outfits SET weather='{}' WHERE weather IS NULL")
 
+        new_post_columns = {
+            "cover_path": "VARCHAR(500)",
+            "topics": "JSON DEFAULT '[]'",
+            "tags": "JSON DEFAULT '[]'",
+            "layout_id": "VARCHAR(10) DEFAULT ''",
+            "media": "JSON DEFAULT '[]'",
+            "kind": "VARCHAR(20) DEFAULT 'post'",
+            "source": "VARCHAR(20) DEFAULT 'post'",
+            "season": "VARCHAR(20) DEFAULT ''",
+            "weather_tag": "VARCHAR(20) DEFAULT ''",
+            "is_hidden": "INTEGER DEFAULT 0",
+            "post_id": "INTEGER",
+        }
+        post_migration = "media" not in ocols
+        source_migration = "source" not in ocols
+        for column, definition in new_post_columns.items():
+            if column not in ocols:
+                cur.execute(
+                    f"ALTER TABLE outfits ADD COLUMN {column} {definition}"
+                )
+        cur.execute(
+            "UPDATE outfits SET topics='[]' "
+            "WHERE topics IS NULL OR topics=''"
+        )
+        cur.execute(
+            "UPDATE outfits SET tags='[]' WHERE tags IS NULL OR tags=''"
+        )
+        cur.execute(
+            "UPDATE outfits SET media='[]' WHERE media IS NULL OR media=''"
+        )
+        cur.execute(
+            "UPDATE outfits SET kind='post' WHERE kind IS NULL OR kind=''"
+        )
+        cur.execute(
+            "UPDATE outfits SET is_hidden=0 WHERE is_hidden IS NULL"
+        )
+        if source_migration:
+            # 這個功能上線前的貼文都來自「記錄今天」，保留在日曆上
+            cur.execute("UPDATE outfits SET source='record'")
+        cur.execute(
+            "UPDATE outfits SET source='post' "
+            "WHERE source IS NULL OR source=''"
+        )
+
+        # 舊貼文轉換：content_types → topics / tags
+        if post_migration:
+            for topic in ("outfit", "makeup", "skincare"):
+                cur.execute(
+                    "UPDATE outfits SET topics=json_insert(topics,'$[#]',?) "
+                    "WHERE json_array_length(topics)=0 AND EXISTS ("
+                    "SELECT 1 FROM json_each(outfits.content_types) "
+                    "WHERE json_each.value=?)",
+                    (topic, topic),
+                )
+            cur.execute(
+                "UPDATE outfits SET topics=(SELECT json_group_array(value) FROM ("
+                "SELECT value FROM json_each(outfits.topics) LIMIT 2)) "
+                "WHERE json_array_length(topics)>2"
+            )
+            cur.execute(
+                "UPDATE outfits SET topics=json_array('outfit') "
+                "WHERE json_array_length(topics)=0"
+            )
+            for tag in ("tutorial", "review", "unboxing", "vlog"):
+                cur.execute(
+                    "UPDATE outfits SET tags=json_insert(tags,'$[#]',?) "
+                    "WHERE json_array_length(tags)=0 AND EXISTS ("
+                    "SELECT 1 FROM json_each(outfits.content_types) "
+                    "WHERE json_each.value=?)",
+                    (tag, tag),
+                )
+
+            # photo_path / makeup_photo_path → media（依順序）
+            cur.execute(
+                "UPDATE outfits SET media=json_array(photo_path) "
+                "WHERE json_array_length(media)=0 "
+                "AND photo_path IS NOT NULL AND photo_path!=''"
+            )
+            cur.execute(
+                "UPDATE outfits SET media=json_insert(media,'$[#]',makeup_photo_path) "
+                "WHERE makeup_photo_path IS NOT NULL AND makeup_photo_path!='' "
+                "AND NOT EXISTS (SELECT 1 FROM json_each(outfits.media) "
+                "WHERE json_each.value=outfits.makeup_photo_path)"
+            )
+            for count, layout in (
+                (1, "1A"),
+                (2, "2A"),
+                (3, "3A"),
+                (4, "4A"),
+                (5, "5A"),
+                (6, "6A"),
+                (7, "7A"),
+                (8, "8A"),
+                (9, "9A"),
+            ):
+                cur.execute(
+                    "UPDATE outfits SET layout_id=? "
+                    "WHERE (layout_id IS NULL OR layout_id='') "
+                    "AND json_array_length(media)=?",
+                    (layout, count),
+                )
+            cur.execute(
+                "UPDATE outfits SET cover_path=photo_path "
+                "WHERE (cover_path IS NULL OR cover_path='') "
+                "AND video_url IS NOT NULL AND video_url!='' "
+                "AND photo_path IS NOT NULL AND photo_path!=''"
+            )
+
         ccols = {row[1] for row in cur.execute("PRAGMA table_info(categories)")}
         if "parent_id" not in ccols:
             cur.execute(
                 "ALTER TABLE categories ADD COLUMN parent_id INTEGER"
+            )
+
+        # 我的分類：固定 key、系統內建天氣鎖定
+        ccols = {
+            row[1] for row in cur.execute("PRAGMA table_info(content_categories)")
+        }
+        if ccols:
+            if "key" not in ccols:
+                cur.execute(
+                    "ALTER TABLE content_categories "
+                    "ADD COLUMN key VARCHAR(80) DEFAULT ''"
+                )
+            if "is_system" not in ccols:
+                cur.execute(
+                    "ALTER TABLE content_categories "
+                    "ADD COLUMN is_system INTEGER DEFAULT 0"
+                )
+            cur.execute(
+                "UPDATE content_categories SET key=name "
+                "WHERE key IS NULL OR key=''"
+            )
+            weather_keys = {
+                "晴": "weather:clear",
+                "陰": "weather:cloudy",
+                "雨": "weather:rain",
+                "冷": "weather:cold",
+                "熱": "weather:hot",
+                "風大": "weather:windy",
+            }
+            for name, key in weather_keys.items():
+                cur.execute(
+                    "UPDATE content_categories SET key=?, is_system=1 "
+                    "WHERE kind='weather' AND name=?",
+                    (key, name),
+                )
+            stable_keys = {
+                ("style", "簡約"): "style:minimal",
+                ("style", "日系"): "style:japanese",
+                ("style", "韓系"): "style:korean",
+                ("style", "歐美"): "style:western",
+                ("style", "街頭"): "style:street",
+                ("style", "個性"): "style:individual",
+                ("style", "甜美"): "style:sweet",
+                ("style", "運動"): "style:sport",
+                ("style", "休閒"): "style:casual",
+                ("style", "自然"): "style:natural",
+                ("style", "正式"): "style:formal",
+                ("occasion", "日常"): "occasion:daily",
+                ("occasion", "上班"): "occasion:work",
+                ("occasion", "約會"): "occasion:date",
+                ("occasion", "旅行"): "occasion:travel",
+                ("occasion", "面試"): "occasion:interview",
+                ("occasion", "正式"): "occasion:formal",
+                ("occasion", "派對"): "occasion:party",
+                ("occasion", "運動"): "occasion:sport",
+                ("occasion", "居家"): "occasion:home",
+                ("occasion", "聚會"): "occasion:gathering",
+                ("season", "春"): "season:spring",
+                ("season", "夏"): "season:summer",
+                ("season", "秋"): "season:autumn",
+                ("season", "冬"): "season:winter",
+                ("season", "四季"): "season:all",
+            }
+            rows = cur.execute(
+                "SELECT id, kind, key, name FROM content_categories"
+            ).fetchall()
+            for cat_id, kind, key, name in rows:
+                if key and key != name:
+                    continue
+                replacement = stable_keys.get((kind, name))
+                if replacement is None:
+                    replacement = f"c_{cat_id}"
+                cur.execute(
+                    "UPDATE content_categories SET key=? WHERE id=?",
+                    (replacement, cat_id),
+                )
+            cur.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_content_category_key "
+                "ON content_categories(user_id, kind, key)"
+            )
+            # 舊版預設清單沒有「正式」風格，補給已存在的使用者
+            cur.execute(
+                "INSERT INTO content_categories "
+                "(user_id, kind, key, name, is_system, position) "
+                "SELECT u.id, 'style', 'style:formal', '正式', 0, 99 "
+                "FROM users u WHERE NOT EXISTS ("
+                "SELECT 1 FROM content_categories c WHERE c.user_id=u.id "
+                "AND c.kind='style' AND c.name='正式')"
+            )
+
+        # 記錄今天的分類改成可複選；舊的單選值搬到陣列
+        new_record_columns = {
+            "occasions": "JSON DEFAULT '[]'",
+            "seasons": "JSON DEFAULT '[]'",
+            "weather_tags": "JSON DEFAULT '[]'",
+            "temp_c": "FLOAT",
+            "weather_confirmed": "INTEGER DEFAULT 0",
+        }
+        for column, definition in new_record_columns.items():
+            if column not in ocols:
+                cur.execute(
+                    f"ALTER TABLE outfits ADD COLUMN {column} {definition}"
+                )
+        new_detail_columns = {
+            "audiences": "JSON DEFAULT '[]'",
+            "skin_types": "JSON DEFAULT '[]'",
+            "hair_lengths": "JSON DEFAULT '[]'",
+            "accessory_kinds": "JSON DEFAULT '[]'",
+        }
+        for column, definition in new_detail_columns.items():
+            if column not in ocols:
+                cur.execute(
+                    f"ALTER TABLE outfits ADD COLUMN {column} {definition}"
+                )
+        cur.execute(
+            "UPDATE outfits SET occasions=json_array(occasion) "
+            "WHERE json_array_length(occasions)=0 AND occasion IS NOT NULL "
+            "AND occasion!=''"
+        )
+        cur.execute(
+            "UPDATE outfits SET seasons=json_array(season) "
+            "WHERE json_array_length(seasons)=0 AND season IS NOT NULL "
+            "AND season!=''"
+        )
+        cur.execute(
+            "UPDATE outfits SET weather_tags=json_array(weather_tag) "
+            "WHERE json_array_length(weather_tags)=0 AND weather_tag IS NOT NULL "
+            "AND weather_tag!=''"
+        )
+
+        # 舊紀錄存分類名稱；轉成固定 key，之後改名也不會讓歷史紀錄失聯。
+        for column, kind in (
+            ("styles", "style"),
+            ("occasions", "occasion"),
+            ("seasons", "season"),
+            ("weather_tags", "weather"),
+        ):
+            cur.execute(
+                f"UPDATE outfits SET {column}=("
+                "SELECT json_group_array(COALESCE((SELECT c.key "
+                "FROM content_categories c WHERE c.user_id=outfits.user_id "
+                f"AND c.kind='{kind}' AND c.name=je.value), je.value)) "
+                f"FROM json_each(outfits.{column}) je) "
+                f"WHERE json_array_length({column})>0"
             )
 
         ucols = {row[1] for row in cur.execute("PRAGMA table_info(users)")}
@@ -208,6 +484,14 @@ def _migrate():
         if "notify_time" not in ucols:
             cur.execute(
                 "ALTER TABLE users ADD COLUMN notify_time VARCHAR(5) DEFAULT '08:00'"
+            )
+        if "content_categories_seeded" not in ucols:
+            cur.execute(
+                "ALTER TABLE users ADD COLUMN content_categories_seeded INTEGER DEFAULT 0"
+            )
+        if "content_categories_seeded_v2" not in ucols:
+            cur.execute(
+                "ALTER TABLE users ADD COLUMN content_categories_seeded_v2 INTEGER DEFAULT 0"
             )
         cur.execute(
             "UPDATE users SET notify_enabled=1 WHERE notify_enabled IS NULL"
@@ -261,6 +545,32 @@ def _migrate():
             "UPDATE users SET is_guest=0 WHERE is_guest IS NULL"
         )
 
+        bcols = {
+            row[1] for row in cur.execute("PRAGMA table_info(body_profiles)")
+        }
+        if bcols:
+            if "body_type" not in bcols:
+                cur.execute(
+                    "ALTER TABLE body_profiles "
+                    "ADD COLUMN body_type VARCHAR(20) DEFAULT ''"
+                )
+            if "audiences" not in bcols:
+                cur.execute(
+                    "ALTER TABLE body_profiles "
+                    "ADD COLUMN audiences JSON DEFAULT '[]'"
+                )
+            cur.execute(
+                "UPDATE body_profiles SET audiences='[]' "
+                "WHERE audiences IS NULL"
+            )
+            for shape, body_type in BODY_SHAPE_TO_BODY_TYPE.items():
+                cur.execute(
+                    "UPDATE body_profiles SET body_type=? "
+                    "WHERE (body_type IS NULL OR body_type='') "
+                    "AND body_shape=?",
+                    (body_type, shape),
+                )
+
         pcols = {
             row[1]
             for row in cur.execute("PRAGMA table_info(user_preferences)")
@@ -274,6 +584,11 @@ def _migrate():
             "quiet_start": "VARCHAR(5) DEFAULT '22:00'",
             "quiet_end": "VARCHAR(5) DEFAULT '08:00'",
             "reduce_motion": "BOOLEAN DEFAULT 0",
+            "cold_max_c": "INTEGER DEFAULT 15",
+            "hot_min_c": "INTEGER DEFAULT 28",
+            "weather_city": "VARCHAR(100) DEFAULT ''",
+            "weather_lat": "FLOAT",
+            "weather_lon": "FLOAT",
         }
         for column, definition in new_pref_columns.items():
             if column not in pcols:
@@ -418,6 +733,120 @@ def _migrate():
             "WHERE category='other' AND item_type NOT IN (?,?,?,?)",
             ("clothes", "accessories", "makeup", "skincare"),
         )
+
+        # 貼文細節：舊 id／中文名稱轉成新的穩定 id，並把舊標籤移到場合。
+        def load_list(raw) -> list[str]:
+            if raw is None or raw == "":
+                return []
+            try:
+                value = json.loads(raw)
+            except (TypeError, ValueError):
+                return []
+            return [str(item) for item in value] if isinstance(value, list) else []
+
+        def clean(values, allowed, limit=None) -> list[str]:
+            result: list[str] = []
+            for item in values:
+                key = str(item).strip()
+                if key in allowed and key not in result:
+                    result.append(key)
+            return result[:limit] if limit else result
+
+        rows = cur.execute(
+            "SELECT id, topics, tags, content_types, styles, occasion, "
+            "occasions, audience, audiences, level, body_types, skin_types, "
+            "hair_lengths, accessory_kinds FROM outfits"
+        ).fetchall()
+        for (
+            outfit_id,
+            raw_topics,
+            raw_tags,
+            raw_content,
+            raw_styles,
+            legacy_occasion,
+            raw_occasions,
+            legacy_audience,
+            raw_audiences,
+            legacy_level,
+            raw_body,
+            raw_skin,
+            raw_hair,
+            raw_kind,
+        ) in rows:
+            topics = clean(load_list(raw_topics), TOPIC_IDS, 2)
+            content = load_list(raw_content)
+            if not topics:
+                topics = [item for item in content if item in TOPIC_IDS][:2]
+            tags = clean(load_list(raw_tags), GROUP_IDS["tag"])
+            tags = [tag for tag in tags if tag not in TAG_TO_OCCASION]
+            tags = clean(tags + [item for item in content if item in GROUP_IDS["tag"]], GROUP_IDS["tag"])
+            tags = [tag for tag in tags if tag not in TAG_TO_OCCASION]
+
+            occasions = [
+                LEGACY_OCCASION.get(str(item).strip(), str(item).strip())
+                for item in load_list(raw_occasions)
+            ]
+            if legacy_occasion:
+                occasions.append(
+                    LEGACY_OCCASION.get(
+                        str(legacy_occasion).strip(), str(legacy_occasion).strip()
+                    )
+                )
+            occasions += [TAG_TO_OCCASION[tag] for tag in load_list(raw_tags) if tag in TAG_TO_OCCASION]
+            occasions = clean(occasions, OCCASION_IDS)
+
+            styles = clean(
+                [
+                    LEGACY_STYLE.get(str(item).strip(), str(item).strip())
+                    for item in load_list(raw_styles)
+                ],
+                GROUP_IDS["style"],
+            )
+            audiences = clean(
+                [str(item).strip() for item in load_list(raw_audiences)]
+                + ([str(legacy_audience).strip()] if legacy_audience else []),
+                AUDIENCE_IDS,
+            )
+
+            cur.execute(
+                "UPDATE outfits SET topics=?, tags=?, content_types=?, "
+                "styles=?, occasion=?, occasions=?, audience=?, audiences=?, "
+                "level=?, body_types=?, skin_types=?, hair_lengths=?, "
+                "accessory_kinds=? WHERE id=?",
+                (
+                    json.dumps(topics, ensure_ascii=False),
+                    json.dumps(tags, ensure_ascii=False),
+                    json.dumps(
+                        list(dict.fromkeys(topics + tags)), ensure_ascii=False
+                    ),
+                    json.dumps(styles, ensure_ascii=False),
+                    occasions[0] if occasions else "",
+                    json.dumps(occasions, ensure_ascii=False),
+                    audiences[0] if audiences else "unisex",
+                    json.dumps(audiences, ensure_ascii=False),
+                    legacy_level if legacy_level in {"beginner", "advanced"} else "beginner",
+                    json.dumps(
+                        clean(load_list(raw_body), GROUP_IDS["body"]),
+                        ensure_ascii=False,
+                    ),
+                    json.dumps(
+                        clean(load_list(raw_skin), GROUP_IDS["skin"]),
+                        ensure_ascii=False,
+                    ),
+                    json.dumps(
+                        clean(load_list(raw_hair), GROUP_IDS["hair_length"]),
+                        ensure_ascii=False,
+                    ),
+                    json.dumps(
+                        clean(
+                            load_list(raw_kind),
+                            GROUP_IDS["accessory_kind"],
+                        ),
+                        ensure_ascii=False,
+                    ),
+                    outfit_id,
+                ),
+            )
 
         # 顏色文字 → 色系（只補空的，不覆蓋使用者後來的設定）
         cur.execute(

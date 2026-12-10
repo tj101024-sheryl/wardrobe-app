@@ -1,31 +1,17 @@
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { router, usePathname } from "expo-router";
-import {
-  BarChart3,
-  Globe,
-  Plus,
-  Settings,
-  Shirt,
-  Sparkles,
-  User,
-  type LucideIcon,
-} from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 import { SIDEBAR_WIDTH } from "../responsive";
-import { colors, radius, themedStyles } from "../theme";
+import { radius, themedStyles } from "../theme";
 
-const NAV: {
-  key: string;
-  label: string;
-  href: string;
-  Icon: LucideIcon;
-}[] = [
-  { key: "wardrobe", label: "衣櫃", href: "/", Icon: Shirt },
-  { key: "outfits", label: "穿搭", href: "/outfits", Icon: Sparkles },
-  { key: "feed", label: "動態", href: "/feed", Icon: Globe },
-  { key: "profile", label: "我的", href: "/profile", Icon: User },
-  { key: "insights", label: "回顧與統計", href: "/insights", Icon: BarChart3 },
-  { key: "settings", label: "設定", href: "/settings", Icon: Settings },
+const NAV: { key: string; label: string; href: string }[] = [
+  { key: "wardrobe", label: "衣櫥", href: "/" },
+  { key: "outfits", label: "紀錄", href: "/outfits" },
+  { key: "feed", label: "動態", href: "/feed" },
+  { key: "profile", label: "我的", href: "/profile" },
+  { key: "insights", label: "回顧", href: "/insights" },
+  { key: "settings", label: "設定", href: "/settings" },
 ];
 
 function isActive(pathname: string, key: string) {
@@ -73,7 +59,7 @@ export function DesktopSidebar({ onAdd }: { onAdd: () => void }) {
       </TouchableOpacity>
 
       <View style={styles.nav}>
-        {NAV.map(({ key, label, href, Icon }) => {
+        {NAV.map(({ key, label, href }) => {
           const active = isActive(pathname, key);
           return (
             <TouchableOpacity
@@ -85,11 +71,9 @@ export function DesktopSidebar({ onAdd }: { onAdd: () => void }) {
               accessibilityState={{ selected: active }}
               accessibilityLabel={label}
             >
-              <Icon
-                size={20}
-                color={active ? "#fff" : colors.sub}
-                strokeWidth={active ? 2.3 : 1.9}
-              />
+              <Text style={[styles.itemText, active && styles.itemTextActive]}>
+                {label}
+              </Text>
             </TouchableOpacity>
           );
         })}
@@ -122,22 +106,26 @@ const styles = themedStyles((colors) =>
     addBtn: {
       height: 48,
       borderRadius: radius.full,
-      backgroundColor: colors.primary,
+      borderWidth: 1,
+      borderColor: colors.text,
+      backgroundColor: "transparent",
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
       gap: 6,
       marginBottom: 14,
     },
-    addText: { fontSize: 13, fontWeight: "800", color: "#fff" },
-    nav: { gap: 3 },
+    addText: { fontSize: 13, fontWeight: "700", color: colors.text },
+    nav: { gap: 4 },
     item: {
-      height: 48,
+      height: 44,
       borderRadius: radius.md,
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
+      paddingHorizontal: 14,
     },
-    itemActive: { backgroundColor: colors.primary },
+    itemActive: { backgroundColor: colors.chip },
+    itemText: { fontSize: 14, fontWeight: "500", color: colors.sub },
+    itemTextActive: { color: colors.text, fontWeight: "700" },
   })
 );

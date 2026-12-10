@@ -10,16 +10,21 @@ import {View,
   Linking,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
+import { Settings } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { http } from "../api";
 import {
   FollowResult,
   Outfit,
   UserProfile,
+  CONTENT_TYPE_LABEL,
+  OutfitTopic,
+  TOPIC_KEYS,
   fullUrl,
   outfitRecorded,
 } from "../types";
-import { relativeDate, ymd } from "../date";
 import { OutfitPreview } from "../components/OutfitCanvas";
+import { ProfileCalendar } from "../components/ProfileCalendar";
 import { useResponsive } from "../responsive";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
@@ -39,15 +44,17 @@ function Stat({ value, label }: { value: number; label: string }) {
 function OutfitCard({
   outfit,
   width,
-  desktop = false,
   onPress,
 }: {
   outfit: Outfit;
   width: number;
-  desktop?: boolean;
   onPress: () => void;
 }) {
-  const height = desktop ? (width * 4) / 3 : width;
+  const height = width;
+  const cover = outfit.media[0] || outfit.photo_url || outfit.cover_url;
+  const multi = (outfit.media?.length ?? 0) > 1;
+  const video = !!outfit.video_url;
+  const privatePost = outfit.visibility === "private";
   return (
     <TouchableOpacity
       style={{ width }}
@@ -55,9 +62,9 @@ function OutfitCard({
       activeOpacity={0.88}
     >
       <View style={[styles.thumbWrap, { height }]}>
-        {outfit.photo_url ? (
+        {cover ? (
           <Image
-            source={{ uri: fullUrl(outfit.photo_url) }}
+            source={{ uri: fullUrl(cover) }}
             style={{ width: "100%", height: "100%" }}
             resizeMode="cover"
           />
@@ -68,33 +75,49 @@ function OutfitCard({
             <Text style={{ fontSize: 32 }}>👗</Text>
           </View>
         )}
+        {multi || video || privatePost ? (
+          <View style={styles.thumbBadges}>
+            {multi ? (
+              <View style={styles.thumbBadge}>
+                <Text style={styles.thumbBadgeText}>▦</Text>
+              </View>
+            ) : null}
+            {video ? (
+              <View style={styles.thumbBadge}>
+                <Text style={styles.thumbBadgeText}>▶</Text>
+              </View>
+            ) : null}
+            {privatePost ? (
+              <View style={[styles.thumbBadge, styles.privateBadge]}>
+                <Text style={styles.thumbBadgeText}>🔒</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
-      <Text style={styles.cardTitle} numberOfLines={1}>
-        {outfit.title || `${relativeDate(outfit.date)}的穿搭`}
-      </Text>
-      <Text style={styles.cardMeta} numberOfLines={1}>
-        {relativeDate(outfit.date)}
-        {outfit.like_count > 0 ? ` · ${outfit.like_count} 個讚` : ""}
-      </Text>
     </TouchableOpacity>
   );
 }
 
 export default function UserProfileScreen({ userId }: { userId: number }) {
   useThemeRefresh();
+  const insets = useSafeAreaInsets();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<"posts" | "calendar">("posts");
+  const [topic, setTopic] = useState<"all" | OutfitTopic>("all");
 
   const { isDesktop, contentWidth } = useResponsive();
+  const profileGridWidth = isDesktop ? contentWidth - 320 : contentWidth;
   const columns = isDesktop
-    ? Math.max(2, Math.floor((contentWidth + 16) / (200 + 16)))
-    : 2;
+    ? Math.max(2, Math.floor((profileGridWidth + 16) / (190 + 16)))
+    : 3;
   const cardW = isDesktop
-    ? (contentWidth - 16 * (columns - 1)) / columns
-    : (contentWidth - 32 - 12) / 2;
+    ? (profileGridWidth - 16 * (columns - 1)) / columns
+    : (contentWidth - 32 - 8 * 2) / 3;
 
   const load = useCallback(async () => {
     try {
@@ -154,6 +177,13 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
     );
   }
 
+  const filteredOutfits =
+    topic === "all"
+      ? profile.outfits
+      : profile.outfits.filter((outfit) =>
+          (outfit.topics ?? []).includes(topic)
+        );
+
   return (
     <ScrollView
       style={styles.container}
@@ -172,9 +202,11 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
         />
       }
     >
+      <View style={[styles.pageGrid, isDesktop && styles.pageGridDesktop]}>
+      <View style={[styles.profileCol, !isDesktop && styles.colHidden]}>
       {isDesktop ? (
-        <View style={styles.dProfileCard}>
-          <View style={styles.dProfileMain}>
+        <View style={[styles.dProfileCard, styles.dProfileCardDesktop]}>
+          <View style={[styles.dProfileMain, styles.dProfileMainDesktop]}>
             {profile.avatar_url ? (
               <Image
                 source={{ uri: fullUrl(profile.avatar_url) }}
@@ -189,7 +221,7 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
                 </Text>
               </View>
             )}
-            <View style={styles.dProfileInfo}>
+            <View style={[styles.dProfileInfo, styles.dProfileInfoDesktop]}>
               <Text style={styles.dName}>
                 {profile.display_name || profile.username}
               </Text>
@@ -259,8 +291,8 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
               {error ? <Text style={styles.inlineError}>{error}</Text> : null}
             </View>
           </View>
-          <View style={styles.dStats}>
-            <Stat value={profile.outfit_count} label="套穿搭" />
+          <View style={[styles.dStats, styles.dStatsDesktop]}>
+            <Stat value={profile.outfit_count} label="貼文" />
             <View style={styles.statDivider} />
             <Stat value={profile.follower_count} label="粉絲" />
             <View style={styles.statDivider} />
@@ -269,7 +301,47 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
         </View>
       ) : null}
 
-      <View style={[styles.hero, isDesktop && styles.heroHidden]}>
+      {isDesktop && profile.is_me ? (
+        <TouchableOpacity
+          style={styles.insightCard}
+          onPress={() => router.push("/insights")}
+          activeOpacity={0.85}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.insightTitle}>我的回顧</Text>
+            <Text style={styles.insightSub}>
+              年度、季度與季節統計：顏色、品牌、類別與最常穿
+            </Text>
+          </View>
+          <Text style={styles.insightArrow}>›</Text>
+        </TouchableOpacity>
+      ) : null}
+      </View>
+
+      <View style={styles.mainCol}>
+      <View
+        style={[
+          styles.hero,
+          isDesktop && styles.heroHidden,
+          !isDesktop && {
+            paddingTop: Math.max(insets.top, 12) + 10,
+          },
+        ]}
+      >
+        {!isDesktop ? (
+          <TouchableOpacity
+            style={[
+              styles.heroSettings,
+              { top: Math.max(insets.top, 12) + 4 },
+            ]}
+            onPress={() => router.push("/settings")}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="設定"
+          >
+            <Settings size={19} color={colors.sub} strokeWidth={2} />
+          </TouchableOpacity>
+        ) : null}
         {profile.avatar_url ? (
           <Image
             source={{ uri: fullUrl(profile.avatar_url) }}
@@ -320,7 +392,7 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
         ) : null}
 
         <View style={styles.statsRow}>
-          <Stat value={profile.outfit_count} label="套穿搭" />
+          <Stat value={profile.outfit_count} label="貼文" />
           <View style={styles.statDivider} />
           <Stat value={profile.follower_count} label="粉絲" />
           <View style={styles.statDivider} />
@@ -363,9 +435,9 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
         {error ? <Text style={styles.inlineError}>{error}</Text> : null}
       </View>
 
-      {profile.is_me ? (
+      {!isDesktop && profile.is_me ? (
         <TouchableOpacity
-          style={[styles.insightCard, isDesktop && styles.insightCardDesktop]}
+          style={styles.insightCard}
           onPress={() => router.push("/insights")}
           activeOpacity={0.85}
         >
@@ -379,68 +451,132 @@ export default function UserProfileScreen({ userId }: { userId: number }) {
         </TouchableOpacity>
       ) : null}
 
-      <View style={[styles.sectionHead, isDesktop && styles.sectionHeadDesktop]}>
-        <Text style={styles.sectionTitle}>穿搭</Text>
-        <Text style={styles.sectionMeta}>{profile.outfits.length} 套</Text>
+      <View style={[styles.tabRow, isDesktop && styles.tabRowDesktop]}>
+        {(
+          [
+            { key: "posts", label: "貼文" },
+            { key: "calendar", label: "穿搭日曆" },
+          ] as const
+        ).map((entry) => {
+          const active = tab === entry.key;
+          return (
+            <TouchableOpacity
+              key={entry.key}
+              style={styles.tabItem}
+              onPress={() => setTab(entry.key)}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.tabText, active && styles.tabTextActive]}>
+                {entry.label}
+              </Text>
+              <View
+                style={[styles.tabUnderline, active && styles.tabUnderlineOn]}
+              />
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
-      {profile.outfits.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyIcon}>🧺</Text>
-          <Text style={styles.emptyTitle}>還沒有公開的穿搭</Text>
-          <Text style={styles.emptyText}>
-            {profile.is_me
-              ? "把穿搭分享為公開，就會出現在這裡"
-              : "等對方分享公開穿搭後再回來看看"}
-          </Text>
-        </View>
+      {tab === "posts" ? (
+        <>
+          <View style={styles.topicRow}>
+            {[
+              { key: "all" as const, label: "全部" },
+              ...TOPIC_KEYS.map((key) => ({
+                key,
+                label: CONTENT_TYPE_LABEL[key],
+              })),
+            ].map((entry) => {
+              const active = topic === entry.key;
+              return (
+                <TouchableOpacity
+                  key={entry.key}
+                  style={[styles.topicChip, active && styles.topicChipActive]}
+                  onPress={() => setTopic(entry.key)}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.topicText,
+                      active && styles.topicTextActive,
+                    ]}
+                  >
+                    {entry.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+            <Text style={styles.topicCount}>
+              {filteredOutfits.length} 則
+            </Text>
+          </View>
+
+          {filteredOutfits.length === 0 ? (
+            <View style={styles.empty}>
+              <Text style={styles.emptyIcon}>🧺</Text>
+              <Text style={styles.emptyTitle}>還沒有貼文</Text>
+              <Text style={styles.emptyText}>
+                {profile.is_me
+                  ? "從「＋」發貼文，或記錄今天並同時發佈"
+                  : "等對方分享貼文後再回來看看"}
+              </Text>
+            </View>
+          ) : (
+            <View style={[styles.grid, isDesktop && styles.gridDesktop]}>
+              {filteredOutfits.map((outfit) => (
+                <OutfitCard
+                  key={outfit.id}
+                  outfit={outfit}
+                  width={cardW}
+                  onPress={() => router.push(`/outfit/${outfit.id}`)}
+                />
+              ))}
+            </View>
+          )}
+        </>
       ) : (
-        <View style={[styles.grid, isDesktop && styles.gridDesktop]}>
-          {profile.outfits.map((outfit) => (
-            <OutfitCard
-              key={outfit.id}
-              outfit={outfit}
-              width={cardW}
-              desktop={isDesktop}
-              onPress={() => router.push(`/outfit/${outfit.id}`)}
-            />
-          ))}
-          {isDesktop && profile.is_me ? (
-            <TouchableOpacity
-              style={[
-                styles.addOutfitTile,
-                { width: cardW, height: (cardW * 4) / 3 },
-              ]}
-              onPress={() =>
-                router.push(`/outfit/edit?date=${ymd(new Date())}`)
-              }
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityLabel="記錄穿搭"
-            >
-              <Text style={styles.addOutfitPlus}>＋</Text>
-              <Text style={styles.addOutfitText}>記錄穿搭</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        <ProfileCalendar userId={profile.id} isMe={profile.is_me} />
       )}
+      </View>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  pageGrid: { width: "100%" },
+  pageGridDesktop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 32,
+  },
+  profileCol: { width: 288, flexShrink: 0, gap: 16 },
+  colHidden: { display: "none" },
+  mainCol: { flex: 1, minWidth: 0 },
   center: { alignItems: "center", justifyContent: "center", padding: 24 },
   hero: {
     alignItems: "center",
-    paddingTop: 26,
-    paddingBottom: 24,
+    paddingTop: 20,
+    paddingBottom: 18,
     paddingHorizontal: 20,
     backgroundColor: colors.card,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   heroHidden: { display: "none" },
+  heroSettings: {
+    position: "absolute",
+    right: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   dProfileCard: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
@@ -453,6 +589,12 @@ const styles = themedStyles((colors) => StyleSheet.create({
     gap: 24,
     flexWrap: "wrap",
   },
+  dProfileCardDesktop: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: 18,
+    marginBottom: 0,
+  },
   dProfileMain: {
     flex: 1,
     minWidth: 0,
@@ -460,6 +602,13 @@ const styles = themedStyles((colors) => StyleSheet.create({
     alignItems: "center",
     gap: 20,
   },
+  dProfileMainDesktop: {
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 12,
+  },
+  dProfileInfoDesktop: { alignItems: "center", width: "100%" },
+  dStatsDesktop: { width: "100%", justifyContent: "space-around" },
   dAvatar: {
     width: 96,
     height: 96,
@@ -487,13 +636,13 @@ const styles = themedStyles((colors) => StyleSheet.create({
     width: 240,
   },
   avatar: {
-    width: 78,
-    height: 78,
-    borderRadius: 39,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 12,
+    marginBottom: 10,
     opacity: 1,
     ...shadow.raised,
   },
@@ -524,10 +673,10 @@ const styles = themedStyles((colors) => StyleSheet.create({
   statsRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 20,
+    marginTop: 14,
     backgroundColor: colors.bg,
     borderRadius: radius.lg,
-    paddingVertical: 13,
+    paddingVertical: 10,
     width: "100%",
     ...shadow.soft,
   },
@@ -561,7 +710,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
   meChipText: { fontSize: 11, fontWeight: "600", color: colors.sub },
   insightCard: {
     marginHorizontal: 18,
-    marginTop: 12,
+    marginTop: 8,
     backgroundColor: colors.card,
     borderRadius: radius.lg,
     borderWidth: 1,
@@ -583,16 +732,78 @@ const styles = themedStyles((colors) => StyleSheet.create({
     alignItems: "baseline",
     justifyContent: "space-between",
     paddingHorizontal: 16,
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  sectionHeadDesktop: {
+    paddingHorizontal: 0,
     marginTop: 20,
     marginBottom: 10,
   },
-  sectionHeadDesktop: { paddingHorizontal: 0 },
   sectionTitle: { ...type.heading, color: colors.text },
   sectionMeta: { ...type.caption, color: colors.faint },
+  tabRow: {
+    flexDirection: "row",
+    gap: 24,
+    paddingHorizontal: 16,
+    marginTop: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  tabRowDesktop: { paddingHorizontal: 0, marginTop: 18 },
+  tabItem: { paddingBottom: 9 },
+  tabText: { fontSize: 14, fontWeight: "700", color: colors.sub },
+  tabTextActive: { color: colors.text, fontWeight: "900" },
+  tabUnderline: {
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: "transparent",
+    marginTop: 7,
+  },
+  tabUnderlineOn: { backgroundColor: colors.primary },
+  topicRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 10,
+  },
+  topicChip: {
+    height: 28,
+    paddingHorizontal: 11,
+    borderRadius: radius.full,
+    backgroundColor: colors.chip,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  topicChipActive: { backgroundColor: colors.primary },
+  topicText: { fontSize: 10.5, fontWeight: "700", color: colors.sub },
+  topicTextActive: { color: "#fff", fontWeight: "800" },
+  topicCount: { marginLeft: "auto", fontSize: 10, color: colors.faint },
+  thumbBadges: {
+    position: "absolute",
+    right: 6,
+    top: 6,
+    flexDirection: "row",
+    gap: 4,
+  },
+  thumbBadge: {
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  thumbBadgeText: { fontSize: 9, color: "#fff", fontWeight: "700" },
+  privateBadge: { backgroundColor: "rgba(90,80,70,0.72)" },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 12,
+    gap: 8,
     paddingHorizontal: 16,
   },
   gridDesktop: { paddingHorizontal: 0, gap: 16 },

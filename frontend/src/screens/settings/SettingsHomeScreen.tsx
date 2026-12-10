@@ -1,7 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Stack, router } from "expo-router";
 import { useAuth } from "../../auth";
+import { WeatherCityPicker } from "../../components/WeatherCityPicker";
+import { useClassification } from "../../classification";
 import {
   SettingsNote,
   SettingsRow,
@@ -12,6 +14,8 @@ import { themedStyles, useThemeRefresh } from "../../theme";
 export default function SettingsHomeScreen() {
   useThemeRefresh();
   const { user, logout } = useAuth();
+  const { preferences, reloadPreferences } = useClassification();
+  const [cityOpen, setCityOpen] = useState(false);
 
   async function handleLogout() {
     await logout();
@@ -55,6 +59,15 @@ export default function SettingsHomeScreen() {
           onPress={() => router.push("/settings/thermal")}
         />
         <SettingsRow
+          label="天氣城市"
+          sub={
+            preferences?.weather_city
+              ? preferences.weather_city
+              : "沒有定位權限時，手動選一個城市"
+          }
+          onPress={() => setCityOpen(true)}
+        />
+        <SettingsRow
           label="外觀"
           sub="深色模式與主題色"
           onPress={() => router.push("/settings/appearance")}
@@ -94,6 +107,14 @@ export default function SettingsHomeScreen() {
       <SettingsNote>
         停用帳號不會立即刪除資料；你的公開檔案會先隱藏，之後可以在帳號頁重新啟用。
       </SettingsNote>
+
+      <WeatherCityPicker
+        visible={cityOpen}
+        onClose={() => setCityOpen(false)}
+        onSaved={() => {
+          void reloadPreferences();
+        }}
+      />
     </ScrollView>
   );
 }

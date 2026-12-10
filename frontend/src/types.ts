@@ -158,12 +158,60 @@ export type ScrapeResult = {
 export type OutfitStatus = "draft" | "scheduled" | "worn" | "canceled";
 export type OutfitVisibility = "public" | "followers" | "private";
 export type OutfitAudience = "male" | "female" | "unisex";
+export type OutfitTopic =
+  | "outfit"
+  | "makeup"
+  | "skincare"
+  | "hair"
+  | "accessories"
+  | "life";
+export type OutfitTag =
+  | "tutorial"
+  | "review"
+  | "unboxing"
+  | "vlog"
+  | "thoughts"
+  | "comparison"
+  | "remake"
+  | "inspiration"
+  | "question"
+  | "deal"
+  | "secondhand"
+  | "sustainable"
+  | "date"
+  | "work"
+  | "travel"
+  | "sport"
+  | "season"
+  | "fragrance"
+  | "home";
+export type OutfitKind = "post" | "record";
 export type OutfitContentType =
   | "outfit"
   | "makeup"
   | "skincare"
+  | "hair"
+  | "accessories"
+  | "life"
   | "tutorial"
-  | "review";
+  | "review"
+  | "unboxing"
+  | "vlog"
+  | "thoughts"
+  | "comparison"
+  | "remake"
+  | "inspiration"
+  | "question"
+  | "deal"
+  | "secondhand"
+  | "sustainable"
+  | "date"
+  | "work"
+  | "travel"
+  | "sport"
+  | "season"
+  | "fragrance"
+  | "home";
 export type OutfitStyle =
   | "japanese"
   | "korean"
@@ -173,6 +221,7 @@ export type OutfitStyle =
   | "street"
   | "minimal"
   | "sweet"
+  | "sport"
   | "sporty"
   | "casual";
 export type OutfitLevel = "beginner" | "advanced";
@@ -219,15 +268,35 @@ export type Outfit = {
   status: OutfitStatus;
   notes: string;
   occasion: string;
+  occasions: string[];
   audience: OutfitAudience;
+  audiences: string[];
   content_types: OutfitContentType[];
   styles: OutfitStyle[];
   level: OutfitLevel;
   body_types: OutfitBodyType[];
   makeup_looks: MakeupLook[];
+  skin_types: string[];
+  hair_lengths: string[];
+  accessory_kinds: string[];
   video_url: string | null;
   weather: Record<string, unknown> | null;
   layout_mode: string;
+  topics: OutfitTopic[];
+  tags: OutfitTag[];
+  layout_id: string;
+  media: string[];
+  cover_url: string | null;
+  kind: OutfitKind;
+  source: "post" | "record";
+  season: string;
+  weather_tag: string;
+  seasons: string[];
+  weather_tags: string[];
+  temp_c: number | null;
+  weather_confirmed: boolean;
+  is_hidden: boolean;
+  post_id: number | null;
   canvas_data: Record<string, unknown>;
   visibility: OutfitVisibility;
   makeup_visibility: OutfitVisibility;
@@ -250,6 +319,40 @@ export type OutfitToday = {
   date: string;
   outfit: Outfit | null;
   pending: Outfit[];
+};
+
+export type RecordSaveResult = {
+  record: Outfit;
+  post: Outfit | null;
+};
+
+export type RecordCalendarDay = {
+  date: string;
+  record_id: number;
+  is_hidden: boolean;
+  post_id: number | null;
+  photo_url: string | null;
+  makeup_photo_url: string | null;
+  title: string;
+  styles: string[];
+  occasion: string;
+  season: string;
+  weather_tag: string;
+  occasions: string[];
+  seasons: string[];
+  weather_tags: string[];
+  temp_c: number | null;
+  weather_confirmed: boolean;
+};
+
+export type ContentCategory = {
+  id: number;
+  kind: "style" | "occasion" | "season" | "weather" | "custom";
+  key: string;
+  name: string;
+  is_system: boolean;
+  position: number;
+  used_days: number;
 };
 
 export type InsightCount = {
@@ -331,6 +434,11 @@ export type Preferences = {
   quiet_start: string;
   quiet_end: string;
   reduce_motion: boolean;
+  cold_max_c: number;
+  hot_min_c: number;
+  weather_city: string;
+  weather_lat: number | null;
+  weather_lon: number | null;
 };
 
 export type ColorExplore = {
@@ -370,6 +478,14 @@ export type WeatherData = {
   daily: WeatherDay[];
   updated_at: string;
   source: "open-meteo" | "manual";
+};
+
+export type DayWeather = {
+  date: string;
+  temp_c: number;
+  keys: string[];
+  text: string;
+  available: boolean;
 };
 
 export type WeatherGroups = {
@@ -435,9 +551,60 @@ export const CONTENT_TYPE_LABEL: Record<string, string> = {
   outfit: "穿搭",
   makeup: "妝容",
   skincare: "保養",
+  hair: "髮型",
+  accessories: "配件",
+  life: "生活",
   tutorial: "教學",
   review: "產品推薦",
+  unboxing: "開箱",
+  vlog: "Vlog",
+  thoughts: "心得",
+  comparison: "比較",
+  remake: "改造",
+  inspiration: "靈感",
+  question: "問題",
+  deal: "優惠",
+  secondhand: "二手",
+  sustainable: "永續",
+  date: "約會",
+  work: "上班",
+  travel: "旅行",
+  sport: "運動",
+  season: "季節",
+  fragrance: "香氛",
+  home: "居家",
 };
+
+export const TOPIC_KEYS: OutfitTopic[] = [
+  "outfit",
+  "makeup",
+  "skincare",
+  "hair",
+  "accessories",
+  "life",
+];
+
+export const TAG_KEYS: OutfitTag[] = [
+  "tutorial",
+  "review",
+  "unboxing",
+  "vlog",
+  "thoughts",
+  "comparison",
+  "remake",
+  "inspiration",
+  "question",
+  "deal",
+  "secondhand",
+  "sustainable",
+  "date",
+  "work",
+  "travel",
+  "sport",
+  "season",
+  "fragrance",
+  "home",
+];
 
 export const CONTENT_TYPE_OPTIONS: {
   key: OutfitContentType;
@@ -446,8 +613,28 @@ export const CONTENT_TYPE_OPTIONS: {
   { key: "outfit", label: "穿搭" },
   { key: "makeup", label: "妝容" },
   { key: "skincare", label: "保養" },
+  { key: "hair", label: "髮型" },
+  { key: "accessories", label: "配件" },
+  { key: "life", label: "生活" },
   { key: "tutorial", label: "教學" },
   { key: "review", label: "產品推薦" },
+  { key: "unboxing", label: "開箱" },
+  { key: "vlog", label: "Vlog" },
+  { key: "thoughts", label: "心得" },
+  { key: "comparison", label: "比較" },
+  { key: "remake", label: "改造" },
+  { key: "inspiration", label: "靈感" },
+  { key: "question", label: "問題" },
+  { key: "deal", label: "優惠" },
+  { key: "secondhand", label: "二手" },
+  { key: "sustainable", label: "永續" },
+  { key: "date", label: "約會" },
+  { key: "work", label: "上班" },
+  { key: "travel", label: "旅行" },
+  { key: "sport", label: "運動" },
+  { key: "season", label: "季節" },
+  { key: "fragrance", label: "香氛" },
+  { key: "home", label: "居家" },
 ];
 
 export const STYLE_OPTIONS: { key: OutfitStyle; label: string }[] = [

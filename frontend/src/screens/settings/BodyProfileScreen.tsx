@@ -25,6 +25,7 @@ import {
   systemSuggestion,
 } from "../../size";
 import { colors, radius, shadow, themedStyles, useThemeRefresh } from "../../theme";
+import { DETAIL_GROUPS } from "../../taxonomy";
 
 function Segmented<T extends string>({
   options,
@@ -259,6 +260,60 @@ export default function BodyProfileScreen() {
                   style={[styles.chipText, active && styles.chipTextActive]}
                 >
                   {shape || "不設定"}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={styles.label}>身型（選填，發文時自動帶入）</Text>
+        <View style={styles.chipRow}>
+          {DETAIL_GROUPS.body.options.map((option) => {
+            const active = profile.body_type === option.id;
+            return (
+              <TouchableOpacity
+                key={option.id}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() =>
+                  setProfile((current) => ({
+                    ...current,
+                    body_type: active ? "" : option.id,
+                  }))
+                }
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                >
+                  {option.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        <Text style={styles.label}>適合對象（選填，發文時自動帶入）</Text>
+        <View style={styles.chipRow}>
+          {DETAIL_GROUPS.audience.options.map((option) => {
+            const active = profile.audiences.includes(option.id);
+            return (
+              <TouchableOpacity
+                key={option.id}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() =>
+                  setProfile((current) => ({
+                    ...current,
+                    audiences: active
+                      ? current.audiences.filter((id) => id !== option.id)
+                      : [...current.audiences, option.id],
+                  }))
+                }
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                >
+                  {option.label}
                 </Text>
               </TouchableOpacity>
             );

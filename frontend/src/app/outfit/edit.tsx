@@ -1,1 +1,1 @@
-export { default } from "../../screens/OutfitEditorScreen";
+export { default } from "../../screens/RecordDayScreen";

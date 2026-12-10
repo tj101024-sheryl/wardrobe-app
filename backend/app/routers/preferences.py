@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
@@ -32,6 +32,9 @@ def _get_or_create(db: Session, user: User) -> UserPreference:
             quiet_start="22:00",
             quiet_end="08:00",
             reduce_motion=False,
+            cold_max_c=15,
+            hot_min_c=28,
+            weather_city="",
         )
         db.add(pref)
         db.commit()
@@ -105,6 +108,20 @@ def update_preferences(
         value = payload.get(key)
         if isinstance(value, str) and len(value) == 5 and value[2] == ":":
             setattr(pref, key, value)
+    cold = payload.get("cold_max_c")
+    hot = payload.get("hot_min_c")
+    if isinstance(cold, int) and -30 <= cold <= 40:
+        pref.cold_max_c = cold
+    if isinstance(hot, int) and -30 <= hot <= 50:
+        pref.hot_min_c = hot
+    if pref.cold_max_c >= pref.hot_min_c:
+        raise HTTPException(400, "冷的界線要比熱低")
+    if "weather_city" in payload and payload["weather_city"] is not None:
+        pref.weather_city = str(payload["weather_city"]).strip()[:100]
+    if "weather_lat" in payload:
+        pref.weather_lat = payload["weather_lat"]
+    if "weather_lon" in payload:
+        pref.weather_lon = payload["weather_lon"]
 
     db.commit()
     db.refresh(pref)

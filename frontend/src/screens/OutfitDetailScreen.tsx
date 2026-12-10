@@ -28,7 +28,10 @@ import {
 } from "../types";
 import { longDate, relativeDate, ymd } from "../date";
 import { ItemThumb } from "../components/ItemThumb";
+import { MediaViewer } from "../components/MediaViewer";
+import { PostGrid } from "../components/PostGrid";
 import { OutfitPreview } from "../components/OutfitCanvas";
+import { InlineVideo } from "../components/InlineVideo";
 import CommentsModal from "../components/CommentsModal";
 import ShareSheet from "../components/ShareSheet";
 import { useResponsive } from "../responsive";
@@ -60,6 +63,7 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
   const [shareOpen, setShareOpen] = useState(false);
   const [savedItemId, setSavedItemId] = useState<number | null>(null);
   const [savingItem, setSavingItem] = useState(false);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const { contentWidth } = useResponsive();
   const frame = Math.min(contentWidth, 760);
   const heroSize = Math.min(frame - 36, 360);
@@ -292,9 +296,17 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
           <Text style={styles.ownerArrow}>›</Text>
         </TouchableOpacity>
 
-        <View style={styles.hero}>
-          <OutfitPreview outfit={outfit} size={heroSize} />
-        </View>
+        {outfit.media.length > 0 ? (
+          <PostGrid
+            media={outfit.media}
+            layoutId={outfit.layout_id}
+            onPressCell={(index) => setViewerIndex(index)}
+          />
+        ) : (
+          <View style={styles.hero}>
+            <OutfitPreview outfit={outfit} size={heroSize} />
+          </View>
+        )}
 
       <View style={styles.titleRow}>
         <View style={{ flex: 1 }}>
@@ -441,12 +453,7 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
               <TouchableOpacity
                 key={row.id}
                 style={styles.itemRow}
-                onPress={
-                  outfit.is_owner
-                    ? () => router.push(`/item/${row.item.id}`)
-                    : undefined
-                }
-                disabled={!outfit.is_owner}
+                onPress={() => router.push(`/item/${row.item.id}`)}
                 activeOpacity={0.8}
               >
                 <ItemThumb item={row.item} size={48} />
@@ -462,9 +469,7 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
                       : ""}
                   </Text>
                 </View>
-                {outfit.is_owner ? (
-                  <Text style={styles.itemArrow}>›</Text>
-                ) : null}
+                <Text style={styles.itemArrow}>›</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -500,12 +505,7 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
                 <TouchableOpacity
                   key={row.id}
                   style={styles.itemRow}
-                  onPress={
-                    outfit.is_owner
-                      ? () => router.push(`/item/${row.item.id}`)
-                      : undefined
-                  }
-                  disabled={!outfit.is_owner}
+                  onPress={() => router.push(`/item/${row.item.id}`)}
                   activeOpacity={0.8}
                 >
                   <ItemThumb item={row.item} size={44} />
@@ -520,9 +520,7 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
                         : ""}
                     </Text>
                   </View>
-                  {outfit.is_owner ? (
-                    <Text style={styles.itemArrow}>›</Text>
-                  ) : null}
+                  <Text style={styles.itemArrow}>›</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -538,18 +536,24 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
       ) : null}
 
       {outfit.video_url ? (
-        <TouchableOpacity
-          style={styles.videoCard}
-          onPress={() => {
-            void Linking.openURL(outfit.video_url as string).catch(() => {});
-          }}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.videoTitle}>▶ 開啟影片</Text>
-          <Text style={styles.videoUrl} numberOfLines={1}>
-            {outfit.video_url}
-          </Text>
-        </TouchableOpacity>
+        /^https?:\/\//i.test(outfit.video_url) ? (
+          <TouchableOpacity
+            style={styles.videoCard}
+            onPress={() => {
+              void Linking.openURL(outfit.video_url as string).catch(() => {});
+            }}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.videoTitle}>▶ 開啟影片</Text>
+            <Text style={styles.videoUrl} numberOfLines={1}>
+              {outfit.video_url}
+            </Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.videoInline}>
+            <InlineVideo uri={fullUrl(outfit.video_url)} height={240} />
+          </View>
+        )
       ) : null}
 
       {outfit.is_owner ? (
@@ -648,6 +652,12 @@ export default function OutfitDetailScreen({ outfitId }: { outfitId: number }) {
         outfitId={outfit.id}
         visible={shareOpen}
         onClose={() => setShareOpen(false)}
+      />
+      <MediaViewer
+        visible={viewerIndex !== null}
+        media={outfit.media}
+        index={viewerIndex ?? 0}
+        onClose={() => setViewerIndex(null)}
       />
     </>
   );
@@ -819,6 +829,7 @@ const styles = themedStyles((colors) => StyleSheet.create({
   },
   videoTitle: { fontSize: 14, fontWeight: "800", color: colors.text },
   videoUrl: { fontSize: 10, color: colors.sub, marginTop: 5 },
+  videoInline: { marginTop: 14 },
   metaCard: {
     marginTop: 14,
     backgroundColor: colors.card,

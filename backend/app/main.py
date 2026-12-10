@@ -7,6 +7,7 @@ from .database import init_db
 from .routers import (
     auth,
     categories,
+    content_categories,
     cutout,
     explore,
     feed,
@@ -46,6 +47,7 @@ def health():
 app.include_router(auth.router, prefix="/api")
 app.include_router(items.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
+app.include_router(content_categories.router, prefix="/api")
 app.include_router(outfits.router, prefix="/api")
 app.include_router(preferences.router, prefix="/api")
 app.include_router(profile.router, prefix="/api")

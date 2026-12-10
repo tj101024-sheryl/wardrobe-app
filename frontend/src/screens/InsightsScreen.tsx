@@ -287,7 +287,7 @@ export default function InsightsScreen() {
         </View>
       </View>
 
-      <View style={styles.filterCard}>
+      <View style={[styles.filterCard, isDesktop && styles.filterCardDesktop]}>
         <View style={styles.categoryTabs}>
           {PERIOD_CATEGORIES.map((item) => {
             const active = item.key === category;
@@ -821,9 +821,10 @@ const styles = themedStyles((colors) =>
       borderRadius: radius.lg,
       borderWidth: 1,
       borderColor: colors.border,
-      padding: 12,
-      marginBottom: 12,
+      padding: 10,
+      marginBottom: 10,
     },
+    filterCardDesktop: { padding: 12, marginBottom: 12 },
     categoryTabs: {
       flexDirection: "row",
       backgroundColor: colors.chip,

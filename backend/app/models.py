@@ -48,6 +48,12 @@ class User(Base):
     categories_seeded: Mapped[int] = mapped_column(Integer, default=0)
     notify_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     notify_time: Mapped[str] = mapped_column(String(5), default="08:00")
+    content_categories_seeded: Mapped[bool] = mapped_column(
+        Boolean, default=False
+    )
+    content_categories_seeded_v2: Mapped[bool] = mapped_column(
+        Boolean, default=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     items: Mapped[list["Item"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
@@ -73,6 +79,11 @@ class UserPreference(Base):
     quiet_start: Mapped[str] = mapped_column(String(5), default="22:00")
     quiet_end: Mapped[str] = mapped_column(String(5), default="08:00")
     reduce_motion: Mapped[bool] = mapped_column(Boolean, default=False)
+    cold_max_c: Mapped[int] = mapped_column(Integer, default=15)
+    hot_min_c: Mapped[int] = mapped_column(Integer, default=28)
+    weather_city: Mapped[str] = mapped_column(String(100), default="")
+    weather_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    weather_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, onupdate=utcnow
@@ -150,6 +161,8 @@ class BodyProfile(Base):
         String(20), default="regular"
     )
     body_shape: Mapped[str] = mapped_column(String(20), default="")
+    body_type: Mapped[str] = mapped_column(String(20), default="")
+    audiences: Mapped[list] = mapped_column(JSON, default=list)
     measurements: Mapped[dict] = mapped_column(JSON, default=dict)
     sizes: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
@@ -206,6 +219,23 @@ class Category(Base):
     )
 
 
+class ContentCategory(Base):
+    __tablename__ = "content_categories"
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id", "kind", "name", name="uq_content_category"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20), index=True)
+    key: Mapped[str] = mapped_column(String(80), default="")
+    name: Mapped[str] = mapped_column(String(50))
+    is_system: Mapped[bool] = mapped_column(Boolean, default=False)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class Outfit(Base):
     __tablename__ = "outfits"
 
@@ -235,6 +265,26 @@ class Outfit(Base):
     video_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     weather: Mapped[dict] = mapped_column(JSON, default=dict)
     layout_mode: Mapped[str] = mapped_column(String(20), default="list")
+    topics: Mapped[list] = mapped_column(JSON, default=list)
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    layout_id: Mapped[str] = mapped_column(String(10), default="")
+    media: Mapped[list] = mapped_column(JSON, default=list)
+    kind: Mapped[str] = mapped_column(String(20), default="post")
+    source: Mapped[str] = mapped_column(String(20), default="post")
+    season: Mapped[str] = mapped_column(String(20), default="")
+    weather_tag: Mapped[str] = mapped_column(String(20), default="")
+    # 記錄今天的分類可複選，存分類的固定 key（改名不影響歷史紀錄）
+    occasions: Mapped[list] = mapped_column(JSON, default=list)
+    seasons: Mapped[list] = mapped_column(JSON, default=list)
+    weather_tags: Mapped[list] = mapped_column(JSON, default=list)
+    audiences: Mapped[list] = mapped_column(JSON, default=list)
+    skin_types: Mapped[list] = mapped_column(JSON, default=list)
+    hair_lengths: Mapped[list] = mapped_column(JSON, default=list)
+    accessory_kinds: Mapped[list] = mapped_column(JSON, default=list)
+    temp_c: Mapped[float | None] = mapped_column(Float, nullable=True)
+    weather_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    post_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     published_at: Mapped[datetime | None] = mapped_column(
         DateTime, nullable=True
     )

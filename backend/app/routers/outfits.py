@@ -4,6 +4,7 @@ import asyncio
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import and_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, object_session
 
@@ -33,11 +34,14 @@ from ..schemas import (
     LikeOut,
     OutfitCalendarDay,
     OutfitCreate,
+    OutfitItemIn,
     OutfitOut,
     OutfitTodayOut,
     OutfitUpdate,
     OutfitWearIn,
     OutfitWearOut,
+    RecordSaveIn,
+    RecordSaveOut,
     RecommendationGroupsOut,
     UserBrief,
     WeatherOut,
@@ -54,6 +58,20 @@ from ..services.thermal import (
 from ..services.share_image import generate_share_image, share_text
 from ..services.social import can_view_makeup, can_view_outfit
 from ..services.weather import fetch_weather, manual_weather
+from ..taxonomy import (
+    ACCESSORY_KIND_IDS,
+    AUDIENCE_IDS,
+    BODY_IDS,
+    GROUP_IDS,
+    HAIR_LENGTH_IDS,
+    OCCASION_IDS,
+    SKIN_IDS,
+    STYLE_IDS,
+    TAG_IDS,
+    TOPIC_IDS,
+    TOPIC_GROUPS,
+    clean_ids,
+)
 from .auth import _avatar_url
 from .items import item_to_out
 
@@ -61,7 +79,101 @@ router = APIRouter(prefix="/outfits", tags=["outfits"])
 
 VISIBILITIES = {"public", "followers", "private"}
 AUDIENCES = {"male", "female", "unisex"}
-CONTENT_TYPES = {"outfit", "makeup", "skincare", "tutorial", "review"}
+CONTENT_TYPES = {
+    "outfit",
+    "makeup",
+    "skincare",
+    "hair",
+    "accessories",
+    "life",
+    "tutorial",
+    "review",
+    "unboxing",
+    "vlog",
+    "thoughts",
+    "comparison",
+    "remake",
+    "inspiration",
+    "question",
+    "deal",
+    "secondhand",
+    "sustainable",
+    "date",
+    "work",
+    "travel",
+    "sport",
+    "season",
+    "fragrance",
+    "home",
+}
+TOPICS = {"outfit", "makeup", "skincare", "hair", "accessories", "life"}
+TAGS = {
+    "tutorial",
+    "review",
+    "unboxing",
+    "vlog",
+    "thoughts",
+    "comparison",
+    "remake",
+    "inspiration",
+    "question",
+    "deal",
+    "secondhand",
+    "sustainable",
+    "date",
+    "work",
+    "travel",
+    "sport",
+    "season",
+    "fragrance",
+    "home",
+}
+KINDS = {"post", "record"}
+SOURCES = {"post", "record"}
+DEFAULT_LAYOUTS = {
+    1: "1A",
+    2: "2A",
+    3: "3A",
+    4: "4A",
+    5: "5A",
+    6: "6A",
+    7: "7A",
+    8: "8A",
+    9: "9A",
+}
+LAYOUT_IDS = {
+    "1A",
+    "1B",
+    "2A",
+    "2B",
+    "2C",
+    "3A",
+    "3B",
+    "3C",
+    "3D",
+    "3E",
+    "4A",
+    "4B",
+    "4C",
+    "4D",
+    "5A",
+    "5B",
+    "5C",
+    "5D",
+    "6A",
+    "6B",
+    "6C",
+    "6D",
+    "7A",
+    "7B",
+    "7C",
+    "8A",
+    "8B",
+    "8C",
+    "9A",
+    "9B",
+    "9C",
+}
 STYLES = {
     "japanese",
     "korean",
@@ -117,8 +229,51 @@ def _delete_photo(value: str | None) -> None:
         target.unlink()
 
 
+def _topics(values: list[str] | None) -> list[str]:
+    return _clean_values(values, TOPICS)[:2]
+
+
+def _tags(values: list[str] | None) -> list[str]:
+    return clean_ids(values, TAG_IDS)
+
+
+def _media(values: list[str] | None) -> list[str]:
+    cleaned: list[str] = []
+    for value in values or []:
+        path = _clean_photo(value)
+        if path and path not in cleaned:
+            cleaned.append(path)
+        if len(cleaned) >= 9:
+            break
+    return cleaned
+
+
+def _layout_for(value: str | None, count: int) -> str:
+    value = (value or "").strip()
+    if value in LAYOUT_IDS and value[:1] == str(count):
+        return value
+    return DEFAULT_LAYOUTS.get(count, "")
+
+
+def _derive_topics(content_types: list[str]) -> list[str]:
+    return [value for value in content_types if value in TOPICS][:2]
+
+
+def _derive_tags(content_types: list[str]) -> list[str]:
+    return [value for value in content_types if value in TAGS]
+
+
 def _today() -> str:
     return date.today().isoformat()
+
+
+def _clean_list(values: list[str] | None, limit: int) -> list[str]:
+    cleaned: list[str] = []
+    for value in values or []:
+        name = str(value).strip()
+        if name and name not in cleaned:
+            cleaned.append(name)
+    return cleaned[:limit]
 
 
 def _day(value: str) -> str:
@@ -168,16 +323,65 @@ def _to_out(outfit: Outfit, viewer: User | None = None) -> OutfitOut:
     )
     out.owner.avatar_url = _avatar_url(outfit.owner)
     out.weather = outfit.weather or {}
-    out.audience = outfit.audience or "unisex"
+    is_record = (outfit.kind or "post") == "record"
+    audiences = clean_ids(outfit.audiences, AUDIENCE_IDS) or (
+        [outfit.audience] if outfit.audience in AUDIENCE_IDS else []
+    )
+    out.audiences = audiences
+    out.audience = audiences[0] if audiences else "unisex"
     out.content_types = _content_types(outfit.content_types)
-    out.styles = _clean_values(outfit.styles, STYLES)
+    out.styles = (
+        [str(value) for value in (outfit.styles or []) if str(value).strip()]
+        if is_record
+        else clean_ids(outfit.styles, STYLE_IDS, 8)
+    )
     out.level = outfit.level if outfit.level in LEVELS else "beginner"
-    out.body_types = _clean_values(outfit.body_types, BODY_TYPES)
+    out.body_types = clean_ids(outfit.body_types, BODY_IDS)
     out.makeup_looks = _clean_values(outfit.makeup_looks, MAKEUP_LOOKS)
+    out.skin_types = clean_ids(outfit.skin_types, SKIN_IDS)
+    out.hair_lengths = clean_ids(outfit.hair_lengths, HAIR_LENGTH_IDS)
+    out.accessory_kinds = clean_ids(
+        outfit.accessory_kinds, ACCESSORY_KIND_IDS
+    )
     out.video_url = outfit.video_url or None
     out.makeup_visibility = outfit.makeup_visibility or "public"
     out.photo_url = _photo_url(outfit.photo_path)
     out.makeup_photo_url = _photo_url(outfit.makeup_photo_path)
+    media = [_photo_url(value) for value in (outfit.media or [])]
+    out.media = [value for value in media if value]
+    out.topics = _topics(outfit.topics)
+    out.tags = clean_ids(outfit.tags, TAG_IDS)
+    out.layout_id = outfit.layout_id or _layout_for("", len(out.media))
+    out.cover_url = _photo_url(outfit.cover_path)
+    out.kind = outfit.kind if outfit.kind in KINDS else "post"
+    out.source = outfit.source if outfit.source in SOURCES else "post"
+    out.season = outfit.season or ""
+    out.weather_tag = outfit.weather_tag or ""
+    out.occasions = (
+        [
+            str(value)
+            for value in (outfit.occasions or [])
+            if str(value).strip()
+        ]
+        if is_record
+        else clean_ids(outfit.occasions, OCCASION_IDS)
+    ) or (
+        [outfit.occasion]
+        if outfit.occasion and not is_record
+        else []
+    )
+    out.seasons = [
+        str(value) for value in (outfit.seasons or []) if str(value).strip()
+    ] or ([outfit.season] if outfit.season else [])
+    out.weather_tags = [
+        str(value)
+        for value in (outfit.weather_tags or [])
+        if str(value).strip()
+    ] or ([outfit.weather_tag] if outfit.weather_tag else [])
+    out.temp_c = outfit.temp_c
+    out.weather_confirmed = bool(outfit.weather_confirmed)
+    out.is_hidden = bool(outfit.is_hidden)
+    out.post_id = outfit.post_id
     for row_out, row in zip(out.items, outfit.items):
         row_out.item = item_to_out(row.item)
     for row_out, row in zip(out.products, outfit.products):
@@ -278,7 +482,9 @@ def list_outfits(
     from_date: str | None = Query(None, alias="from"),
     to_date: str | None = Query(None, alias="to"),
     status: str | None = None,
-    limit: int = Query(100, ge=1, le=300),
+    kind: str | None = None,
+    source: str | None = None,
+    limit: int = Query(100, ge=1, le=2000),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -289,6 +495,10 @@ def list_outfits(
         query = query.filter(Outfit.date <= _day(to_date))
     if status:
         query = query.filter(Outfit.status == status)
+    if kind in KINDS:
+        query = query.filter(Outfit.kind == kind)
+    if source in SOURCES:
+        query = query.filter(Outfit.source == source)
     rows = (
         query.order_by(Outfit.date.desc(), Outfit.id.desc())
         .limit(limit)
@@ -348,12 +558,29 @@ def outfit_calendar(
     end = date(year, month, monthrange(year, month)[1])
     rows = (
         _base_query(db, user)
-        .filter(Outfit.date >= start.isoformat(), Outfit.date <= end.isoformat())
+        .filter(
+            Outfit.date >= start.isoformat(),
+            Outfit.date <= end.isoformat(),
+            or_(
+                Outfit.kind == "record",
+                and_(
+                    Outfit.kind == "post",
+                    Outfit.source == "record",
+                ),
+            ),
+        )
         .order_by(Outfit.date.asc())
         .all()
     )
     days: dict[str, OutfitCalendarDay] = {}
+    record_dates = {row.date for row in rows if row.kind == "record"}
     for outfit in rows:
+        if (
+            outfit.kind == "post"
+            and outfit.source == "record"
+            and outfit.date in record_dates
+        ):
+            continue
         day = days.get(outfit.date)
         if not day:
             day = OutfitCalendarDay(date=outfit.date, count=0)
@@ -362,6 +589,282 @@ def outfit_calendar(
         day.outfit_ids.append(outfit.id)
         day.statuses.append(outfit.status)
     return [days[k] for k in sorted(days)]
+
+
+def _record_post(
+    db: Session,
+    user: User,
+    record: Outfit,
+    publish: bool,
+    topics_override: list[str] | None = None,
+    tags_override: list[str] | None = None,
+) -> Outfit | None:
+    media = [
+        value
+        for value in (record.photo_path, record.makeup_photo_path)
+        if value
+    ]
+    derived_topics: list[str] = []
+    if record.photo_path:
+        derived_topics.append("outfit")
+    if record.makeup_photo_path:
+        derived_topics.append("makeup")
+
+    post: Outfit | None = None
+    if record.post_id:
+        post = (
+            db.query(Outfit)
+            .filter(
+                Outfit.id == record.post_id,
+                Outfit.user_id == user.id,
+                Outfit.kind == "post",
+            )
+            .first()
+        )
+        if post is None:
+            record.post_id = None
+    if post is None and not publish:
+        return None
+    if not media:
+        return post
+    topics = _topics(topics_override) if topics_override else []
+    if not topics:
+        topics = _topics(post.topics) if post else []
+    if not topics:
+        topics = derived_topics
+    tags = _tags(tags_override) if tags_override else []
+    if not tags and post:
+        tags = _tags(post.tags)
+    if post is None:
+        post = Outfit(
+            user_id=user.id,
+            date=record.date,
+            title="",
+            notes="",
+            kind="post",
+            source="record",
+            audience="unisex",
+            status="worn",
+            styles=[],
+            body_types=[],
+            makeup_looks=[],
+            weather={},
+            canvas_data={},
+            layout_mode="list",
+        )
+        db.add(post)
+        db.flush()
+        record.post_id = post.id
+
+    post.date = record.date
+    post.topics = topics
+    post.content_types = topics + tags
+    post.media = media
+    post.layout_id = "2A" if len(media) > 1 else "1A"
+    post.photo_path = record.photo_path
+    post.makeup_photo_path = record.makeup_photo_path
+    post.cover_path = None
+    post.visibility = record.visibility
+    post.makeup_visibility = record.makeup_visibility
+    post.kind = "post"
+    post.source = "record"
+    post.status = "worn" if record.date <= _today() else "scheduled"
+    post.tags = tags
+    post.styles = list(record.styles or [])
+    post.occasions = list(record.occasions or [])
+    post.seasons = list(record.seasons or [])
+    post.weather_tags = list(record.weather_tags or [])
+    post.temp_c = record.temp_c
+    post.weather_confirmed = record.weather_confirmed
+    record_items = (
+        db.query(OutfitItem)
+        .filter(OutfitItem.outfit_id == record.id)
+        .all()
+    )
+    record_products = (
+        db.query(OutfitProduct)
+        .filter(OutfitProduct.outfit_id == record.id)
+        .all()
+    )
+    _sync_items(
+        db,
+        user,
+        post,
+        [
+            OutfitItemIn(
+                item_id=row.item_id,
+                role=row.role,
+                x=row.x,
+                y=row.y,
+                scale=row.scale,
+                rotation=row.rotation,
+                z_index=row.z_index,
+            )
+            for row in record_items
+        ],
+    )
+    _sync_products(
+        db,
+        user,
+        post,
+        [row.item_id for row in record_products],
+    )
+    return post
+
+
+@router.get("/record/{day}", response_model=OutfitOut | None)
+def get_record(
+    day: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    value = _day(day)
+    record = (
+        db.query(Outfit)
+        .options(
+            joinedload(Outfit.owner),
+            joinedload(Outfit.items).joinedload(OutfitItem.item),
+            joinedload(Outfit.products).joinedload(OutfitProduct.item),
+        )
+        .filter(
+            Outfit.user_id == user.id,
+            Outfit.kind == "record",
+            Outfit.date == value,
+        )
+        .first()
+    )
+    return _to_out(record, user) if record else None
+
+
+@router.put("/record/{day}", response_model=RecordSaveOut)
+def save_record(
+    day: str,
+    data: RecordSaveIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    value = _day(day)
+    if data.visibility not in VISIBILITIES:
+        raise HTTPException(400, "隱私設定不正確")
+    if data.makeup_visibility not in VISIBILITIES:
+        raise HTTPException(400, "隱私設定不正確")
+    if data.publish and not (data.photo_path or data.makeup_photo_path):
+        raise HTTPException(400, "請先加照片才能同時發佈")
+
+    record = (
+        db.query(Outfit)
+        .filter(
+            Outfit.user_id == user.id,
+            Outfit.kind == "record",
+            Outfit.date == value,
+        )
+        .first()
+    )
+    if record is None:
+        record = Outfit(
+            user_id=user.id,
+            date=value,
+            title="",
+            notes="",
+            kind="record",
+            source="record",
+            audience="unisex",
+            status="draft",
+            styles=[],
+            body_types=[],
+            makeup_looks=[],
+            weather={},
+            canvas_data={},
+            layout_mode="list",
+        )
+        db.add(record)
+
+    for key in ("photo_path", "makeup_photo_path"):
+        new_path = _clean_photo(getattr(data, key))
+        old_path = getattr(record, key)
+        if old_path and old_path != new_path:
+            _delete_photo(old_path)
+        setattr(record, key, new_path)
+
+    record.is_hidden = bool(data.is_hidden)
+    record.visibility = data.visibility
+    record.makeup_visibility = data.makeup_visibility
+    styles: list[str] = []
+    for value in data.styles or []:
+        name = str(value).strip()
+        if name and name not in styles:
+            styles.append(name)
+    record.styles = styles[:10]
+    record.occasions = _clean_list(data.occasions, 10)
+    record.seasons = _clean_list(data.seasons, 5)
+    record.weather_tags = _clean_list(data.weather_tags, 10)
+    record.occasion = (data.occasion or "").strip()
+    record.season = (data.season or "").strip()
+    record.weather_tag = (data.weather_tag or "").strip()
+    record.temp_c = (
+        float(data.temp_c) if data.temp_c is not None else None
+    )
+    record.weather_confirmed = bool(data.weather_confirmed)
+    record.status = "worn" if value <= _today() else "scheduled"
+    db.flush()
+    _sync_items(db, user, record, data.items or [])
+    _sync_products(db, user, record, data.product_ids or [])
+    db.flush()
+
+    if record.post_id is None:
+        legacy_post = (
+            db.query(Outfit)
+            .filter(
+                Outfit.user_id == user.id,
+                Outfit.kind == "post",
+                Outfit.source == "record",
+                Outfit.date == value,
+            )
+            .order_by(Outfit.id.desc())
+            .first()
+        )
+        if legacy_post is not None:
+            record.post_id = legacy_post.id
+
+    post = _record_post(
+        db,
+        user,
+        record,
+        data.publish or record.post_id is not None,
+        data.topics,
+        data.tags,
+    )
+    db.commit()
+    record = _owned(db, user, record.id)
+    return RecordSaveOut(
+        record=_to_out(record, user),
+        post=_to_out(_owned(db, user, post.id), user) if post else None,
+    )
+
+
+@router.post("/record/{day}/publish", response_model=OutfitOut)
+def publish_record(
+    day: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    value = _day(day)
+    record = (
+        db.query(Outfit)
+        .filter(
+            Outfit.user_id == user.id,
+            Outfit.kind == "record",
+            Outfit.date == value,
+        )
+        .first()
+    )
+    if record is None or not (record.photo_path or record.makeup_photo_path):
+        raise HTTPException(400, "這天還沒有照片可以分享")
+    post = _record_post(db, user, record, True)
+    if post is None:
+        raise HTTPException(400, "無法建立貼文")
+    db.commit()
+    return _to_out(_owned(db, user, post.id), user)
 
 
 @router.post("", response_model=OutfitOut)
@@ -377,27 +880,82 @@ def create_outfit(
         if data.makeup_visibility in VISIBILITIES
         else "public"
     )
-    audience = data.audience if data.audience in AUDIENCES else "unisex"
     status = "scheduled" if day > _today() else "draft"
+    kind = data.kind if data.kind in KINDS else "post"
+    source = data.source if data.source in SOURCES else "post"
+    if kind == "record":
+        source = "record"
+    raw_types = _clean_values(data.content_types, CONTENT_TYPES)
+    topics = _topics(data.topics)
+    if not topics:
+        topics = _derive_topics(raw_types)
+    tags = clean_ids(data.tags, TAG_IDS)
+    if not tags:
+        tags = _derive_tags(raw_types)
+        tags = clean_ids(tags, TAG_IDS)
+    if len(topics) > 2:
+        raise HTTPException(400, "主題最多選 2 個")
+    content_types = list(dict.fromkeys(topics + tags)) or raw_types or ["outfit"]
+
+    photo_path = _clean_photo(data.photo_path)
+    makeup_photo_path = _clean_photo(data.makeup_photo_path)
+    media = _media(data.media)
+    if media and not photo_path:
+        photo_path = media[0]
+    if not media:
+        media = [
+            value for value in (photo_path, makeup_photo_path) if value
+        ]
+    layout_id = _layout_for(data.layout_id, len(media))
+    cover_path = _clean_photo(data.cover_url)
+    if not cover_path and data.video_url:
+        cover_path = photo_path
+    styles = clean_ids(data.styles, STYLE_IDS, 8)
+    occasions = clean_ids(
+        data.occasions or ([data.occasion] if data.occasion else []),
+        OCCASION_IDS,
+        8,
+    )
+    audiences = clean_ids(
+        data.audiences or ([data.audience] if data.audience else []),
+        AUDIENCE_IDS,
+        3,
+    )
+    legacy_occasion = (data.occasion or "").strip()
     outfit = Outfit(
         user_id=user.id,
         title=data.title.strip(),
         date=day,
         notes=data.notes,
-        occasion=data.occasion,
-        audience=audience,
-        content_types=_content_types(data.content_types),
-        styles=_clean_values(data.styles, STYLES),
-        level=data.level if data.level in LEVELS else "beginner",
-        body_types=_clean_values(data.body_types, BODY_TYPES),
+        occasion=occasions[0] if occasions else legacy_occasion,
+        audience=audiences[0] if audiences else "unisex",
+        content_types=_content_types(content_types),
+        styles=styles,
+        level=data.level if data.level in {"beginner", "advanced"} else "beginner",
+        body_types=clean_ids(data.body_types, BODY_IDS),
         makeup_looks=_clean_values(data.makeup_looks, MAKEUP_LOOKS),
+        occasions=occasions,
+        audiences=audiences,
+        skin_types=clean_ids(data.skin_types, SKIN_IDS),
+        hair_lengths=clean_ids(data.hair_lengths, HAIR_LENGTH_IDS),
+        accessory_kinds=clean_ids(
+            data.accessory_kinds, ACCESSORY_KIND_IDS
+        ),
         video_url=(data.video_url or "").strip() or None,
         visibility=visibility,
         makeup_visibility=makeup_visibility,
-        photo_path=_clean_photo(data.photo_path),
-        makeup_photo_path=_clean_photo(data.makeup_photo_path),
+        photo_path=photo_path,
+        makeup_photo_path=makeup_photo_path,
         status=status,
         layout_mode=data.layout_mode or "list",
+        topics=topics,
+        tags=tags,
+        layout_id=layout_id,
+        media=media,
+        cover_path=cover_path,
+        kind=kind,
+        source=source,
+        is_hidden=bool(data.is_hidden),
         weather=data.weather or {},
         canvas_data=data.canvas_data or {},
     )
@@ -645,11 +1203,58 @@ def outfit_by_date(
     value = _day(day)
     outfit = (
         _base_query(db, user)
-        .filter(Outfit.date == value)
-        .order_by(Outfit.id.desc())
+        .filter(
+            Outfit.date == value,
+            or_(
+                Outfit.kind == "record",
+                and_(
+                    Outfit.kind == "post",
+                    Outfit.source == "record",
+                ),
+            ),
+        )
+        .order_by(Outfit.kind.desc(), Outfit.id.desc())
         .first()
     )
     return _to_out(outfit, user) if outfit else None
+
+
+@router.get("/recent-details")
+def recent_details(
+    limit: int = Query(20, ge=1, le=60),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(Outfit)
+        .filter(Outfit.user_id == user.id, Outfit.kind == "post")
+        .order_by(Outfit.date.desc(), Outfit.id.desc())
+        .limit(30)
+        .all()
+    )
+    fields = (
+        ("style", "styles"),
+        ("occasion", "occasions"),
+        ("body", "body_types"),
+        ("audience", "audiences"),
+        ("level", "level"),
+        ("tag", "tags"),
+        ("skin", "skin_types"),
+        ("hair_length", "hair_lengths"),
+        ("accessory_kind", "accessory_kinds"),
+    )
+    result: list[dict] = []
+    for row in rows:
+        for group, field in fields:
+            raw = getattr(row, field, None)
+            values = [raw] if field == "level" and raw else (raw or [])
+            for value in values:
+                item = {"group": group, "value": str(value)}
+                if value and item not in result:
+                    result.append(item)
+                    if len(result) >= limit:
+                        return result
+    return result
 
 
 @router.get("/{outfit_id}", response_model=OutfitOut)
@@ -787,17 +1392,64 @@ def update_outfit(
         if key in payload and payload[key] not in VISIBILITIES:
             raise HTTPException(400, "隱私設定不正確")
     if "audience" in payload and payload["audience"] not in AUDIENCES:
-        raise HTTPException(400, "內容取向不正確")
+        raise HTTPException(400, "適合對象不正確")
+    if "audiences" in payload:
+        payload["audiences"] = clean_ids(payload["audiences"], AUDIENCE_IDS)
+        payload["audience"] = (
+            payload["audiences"][0] if payload["audiences"] else "unisex"
+        )
     if "content_types" in payload:
         payload["content_types"] = _content_types(payload["content_types"])
+        if "topics" not in payload:
+            payload["topics"] = _derive_topics(payload["content_types"]) or _topics(
+                outfit.topics
+            )
+        if "tags" not in payload:
+            payload["tags"] = _derive_tags(payload["content_types"])
+    if "topics" in payload:
+        payload["topics"] = _topics(payload["topics"])
+    if "tags" in payload:
+        payload["tags"] = clean_ids(payload["tags"], TAG_IDS)
+    if "topics" in payload or "tags" in payload:
+        if "content_types" not in payload:
+            current_topics = payload.get("topics", _topics(outfit.topics))
+            current_tags = payload.get("tags", clean_ids(outfit.tags, TAG_IDS))
+            payload["content_types"] = current_topics + current_tags or ["outfit"]
+    if "occasions" in payload:
+        payload["occasions"] = clean_ids(payload["occasions"], OCCASION_IDS)
+        payload["occasion"] = (
+            payload["occasions"][0] if payload["occasions"] else ""
+        )
+    if "kind" in payload:
+        if payload["kind"] not in KINDS:
+            raise HTTPException(400, "貼文類型不正確")
+    if "source" in payload:
+        if payload["source"] not in SOURCES:
+            raise HTTPException(400, "來源類型不正確")
+    if "is_hidden" in payload:
+        payload["is_hidden"] = bool(payload["is_hidden"])
+    if "media" in payload:
+        payload["media"] = _media(payload["media"])
+        payload["layout_id"] = _layout_for(
+            payload.get("layout_id"), len(payload["media"])
+        )
+    elif "layout_id" in payload:
+        payload["layout_id"] = _layout_for(
+            payload["layout_id"], len(outfit.media or [])
+        )
+    if "cover_url" in payload:
+        payload["cover_path"] = _clean_photo(payload.pop("cover_url"))
     for field, allowed in (
-        ("styles", STYLES),
-        ("body_types", BODY_TYPES),
+        ("styles", STYLE_IDS),
+        ("body_types", BODY_IDS),
         ("makeup_looks", MAKEUP_LOOKS),
+        ("skin_types", SKIN_IDS),
+        ("hair_lengths", HAIR_LENGTH_IDS),
+        ("accessory_kinds", ACCESSORY_KIND_IDS),
     ):
         if field in payload:
-            payload[field] = _clean_values(payload[field], allowed)
-    if "level" in payload and payload["level"] not in LEVELS:
+            payload[field] = clean_ids(payload[field], allowed)
+    if "level" in payload and payload["level"] not in {"beginner", "advanced"}:
         raise HTTPException(400, "程度設定不正確")
     if "video_url" in payload:
         payload["video_url"] = (payload["video_url"] or "").strip() or None

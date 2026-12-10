@@ -13,9 +13,21 @@ export const MOBILE_MAX_WIDTH = 430;
  */
 export function useResponsive() {
   const { width, height } = useWindowDimensions();
-  const isDesktop = Platform.OS === "web" && width >= DESKTOP_MIN_WIDTH;
+  // 開發預覽用：?preview=desktop / ?preview=mobile 可強制版面，
+  // 讓桌機瀏覽器也能在側邊預覽手機版。
+  const preview =
+    Platform.OS === "web" && typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("preview")
+      : null;
+  const isDesktop =
+    Platform.OS === "web" &&
+    (preview === "desktop" ||
+      (preview !== "mobile" && width >= DESKTOP_MIN_WIDTH));
   const contentWidth = isDesktop
-    ? Math.min(width - SIDEBAR_WIDTH, CONTENT_OUTER_MAX_WIDTH) - 64
+    ? Math.max(
+        Math.min(width - SIDEBAR_WIDTH, CONTENT_OUTER_MAX_WIDTH) - 64,
+        360
+      )
     : Math.min(width, MOBILE_MAX_WIDTH);
   return { width, height, isDesktop, contentWidth };
 }

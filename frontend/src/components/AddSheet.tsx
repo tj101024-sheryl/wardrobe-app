@@ -14,7 +14,7 @@ import {
   CalendarHeart,
   ChevronRight,
   Shirt,
-  Video,
+  Sparkles,
 } from "lucide-react-native";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 import { ymd } from "../date";
@@ -31,7 +31,10 @@ type Row = {
   subtitle: string;
   Icon: typeof Shirt;
   dark?: boolean;
-  href: { pathname: "/outfit/edit" | "/upload"; params?: Record<string, string> };
+  href: {
+    pathname: "/outfit/edit" | "/upload" | "/post/new";
+    params?: Record<string, string>;
+  };
 };
 
 export default function AddSheet({ visible, onClose }: Props) {
@@ -69,12 +72,24 @@ export default function AddSheet({ visible, onClose }: Props) {
 
   const rows: Row[] = [
     {
-      key: "today",
-      title: "記錄這天",
-      subtitle: "穿搭、妝容 / 保養，記完可一鍵發佈動態",
-      Icon: CalendarHeart,
+      key: "post",
+      title: "發貼文",
+      subtitle: "照片、影片、穿搭、妝容、保養",
+      Icon: Sparkles,
       dark: true,
-      href: { pathname: "/outfit/edit", params: { date: today } },
+      href: {
+        pathname: "/post/new",
+      },
+    },
+    {
+      key: "today",
+      title: "記錄今天",
+      subtitle: "快速記錄今天的穿搭、妝容／保養",
+      Icon: CalendarHeart,
+      href: {
+        pathname: "/outfit/edit",
+        params: { date: today, focus: "outfit" },
+      },
     },
     {
       key: "item",
@@ -156,22 +171,6 @@ export default function AddSheet({ visible, onClose }: Props) {
                 />
               </TouchableOpacity>
             ))}
-
-            <TouchableOpacity
-              style={styles.moreLink}
-              activeOpacity={0.7}
-              onPress={() =>
-                choose({
-                  pathname: "/outfit/edit",
-                  params: { date: today, content: "tutorial" },
-                })
-              }
-              accessibilityRole="button"
-              accessibilityLabel="另外發佈教學或影片"
-            >
-              <Video size={15} color={colors.sub} strokeWidth={2} />
-              <Text style={styles.moreLinkText}>另外發佈教學 / 影片</Text>
-            </TouchableOpacity>
           </View>
         </Animated.View>
       </View>
