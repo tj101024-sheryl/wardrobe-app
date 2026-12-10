@@ -3,7 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { router, usePathname } from "expo-router";
 import { Plus } from "lucide-react-native";
 import { SIDEBAR_WIDTH } from "../responsive";
-import { radius, themedStyles } from "../theme";
+import { colors, radius, themedStyles } from "../theme";
 
 const NAV: { key: string; label: string; href: string }[] = [
   { key: "wardrobe", label: "衣櫥", href: "/" },
@@ -52,7 +52,7 @@ export function DesktopSidebar({ onAdd }: { onAdd: () => void }) {
         accessibilityRole="button"
         accessibilityLabel="新增"
       >
-        <Plus size={17} color="#fff" strokeWidth={2.4} />
+        <Plus size={16} color={colors.text} strokeWidth={2.2} />
         <Text style={styles.addText}>新增</Text>
       </TouchableOpacity>
 
