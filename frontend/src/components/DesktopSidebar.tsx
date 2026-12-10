@@ -10,7 +10,6 @@ const NAV: { key: string; label: string; href: string }[] = [
   { key: "outfits", label: "紀錄", href: "/outfits" },
   { key: "feed", label: "動態", href: "/feed" },
   { key: "profile", label: "我的", href: "/profile" },
-  { key: "insights", label: "回顧", href: "/insights" },
   { key: "settings", label: "設定", href: "/settings" },
 ];
 
@@ -33,7 +32,6 @@ function isActive(pathname: string, key: string) {
   if (key === "profile") {
     return pathname.startsWith("/profile") || pathname.startsWith("/user/");
   }
-  if (key === "insights") return pathname.startsWith("/insights");
   if (key === "settings") return pathname.startsWith("/settings");
   return false;
 }
