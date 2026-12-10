@@ -39,6 +39,7 @@ import {
 } from "../size";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 import { useResponsive } from "../responsive";
+import { openedReminder, reminderLabel } from "../cosmetics";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 
 function ChipRow({
@@ -106,6 +107,7 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [showMore, setShowMore] = useState(false);
+  const [nowMs] = useState(() => Date.now());
   const { isDesktop } = useResponsive();
   const [loading, setLoading] = useState(true);
   const [isOwner, setIsOwner] = useState(false);
@@ -329,6 +331,10 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
       : null;
 
   const photo = item.cutout_path || item.image_path;
+  const reminder = openedReminder(
+    { ...item, opened_on: openedOn },
+    nowMs
+  );
   return (
     <ScrollView
       style={styles.container}
@@ -412,6 +418,12 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
               placeholderTextColor={colors.faint}
               autoCapitalize="none"
             />
+            {reminder ? (
+              <Text style={styles.hint}>
+                依類別建議開封後 {reminder.months} 個月留意：{reminder.due}
+                （{reminderLabel(reminder)}）
+              </Text>
+            ) : null}
             <Label>到期日（選填）</Label>
             <TextInput
               style={styles.input}

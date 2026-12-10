@@ -19,6 +19,7 @@ import {
   parseEfficacy,
 } from "../types";
 import { ItemThumb } from "../components/ItemThumb";
+import { openedReminder, reminderLabel } from "../cosmetics";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 const TYPES = [
@@ -116,6 +117,21 @@ export default function MakeupProductsScreen() {
       .slice(0, 5);
   }, [items]);
 
+  const needAttention = useMemo(
+    () =>
+      items
+        .map((item) => ({ item, reminder: openedReminder(item, nowMs) }))
+        .filter(
+          (row) =>
+            row.reminder &&
+            (row.reminder.status === "overdue" ||
+              row.reminder.status === "soon")
+        )
+        .sort((a, b) => (a.reminder?.daysLeft ?? 0) - (b.reminder?.daysLeft ?? 0))
+        .slice(0, 5),
+    [items, nowMs]
+  );
+
   return (
     <ScrollView
       style={styles.container}
@@ -201,6 +217,28 @@ export default function MakeupProductsScreen() {
             ))
           )}
         </View>
+
+        <View style={styles.summaryCard}>
+          <Text style={styles.summaryTitle}>需要留意</Text>
+          {needAttention.length === 0 ? (
+            <Text style={styles.summaryEmpty}>目前沒有</Text>
+          ) : (
+            needAttention.map(({ item, reminder }) => (
+              <Pressable
+                key={item.id}
+                style={styles.summaryLine}
+                onPress={() => router.push(`/item/${item.id}`)}
+              >
+                <Text style={styles.summaryName} numberOfLines={1}>
+                  {item.name || "未命名"}
+                </Text>
+                <Text style={styles.summaryMeta}>
+                  {reminder ? reminderLabel(reminder) : ""}
+                </Text>
+              </Pressable>
+            ))
+          )}
+        </View>
       </View>
 
       {error ? (
@@ -266,6 +304,7 @@ export default function MakeupProductsScreen() {
         <View style={styles.list}>
           {filtered.map((item) => {
             const efficacy = parseEfficacy(item.efficacy);
+            const reminder = openedReminder(item, nowMs);
             return (
               <TouchableOpacity
                 key={item.id}
@@ -287,6 +326,8 @@ export default function MakeupProductsScreen() {
                     {categoryIcon(item.item_type, item.category)}{" "}
                     {CATEGORY_LABEL[item.category] || item.category}
                     {efficacy.length ? ` · ${efficacy.join("、")}` : ""}
+                    {item.opened_on ? ` · 開封 ${item.opened_on}` : ""}
+                    {reminder ? ` · ${reminderLabel(reminder)}` : ""}
                     {item.expiry ? ` · 到期 ${item.expiry}` : ""}
                   </Text>
                 </View>
