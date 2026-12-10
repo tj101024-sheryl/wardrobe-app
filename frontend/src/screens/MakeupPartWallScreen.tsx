@@ -107,11 +107,12 @@ export default function MakeupPartWallScreen() {
       {isDesktop ? (
         <Pressable
           style={styles.backBtn}
-          onPress={() => router.back()}
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace("/outfits")
+          }
           accessibilityLabel="返回"
         >
-          <ChevronLeft size={16} color={colors.sub} strokeWidth={2.2} />
-          <Text style={styles.backText}>返回</Text>
+          <ChevronLeft size={22} color={colors.text} strokeWidth={2} />
         </Pressable>
       ) : null}
       <Text style={styles.title}>部位牆</Text>
@@ -226,14 +227,14 @@ const styles = themedStyles((themeColors) =>
       paddingBottom: 60,
     },
     backBtn: {
-      flexDirection: "row",
+      width: 32,
+      height: 32,
+      borderRadius: 16,
       alignItems: "center",
-      gap: 2,
-      alignSelf: "flex-start",
-      paddingVertical: 4,
+      justifyContent: "center",
       marginBottom: 6,
+      marginLeft: -6,
     },
-    backText: { fontSize: 11, fontWeight: "700", color: themeColors.sub },
     title: { fontSize: 24, fontWeight: "900", color: themeColors.text },
     sub: {
       fontSize: 11,

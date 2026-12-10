@@ -225,12 +225,13 @@ export default function ColorWallScreen() {
       {isDesktop ? (
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => router.back()}
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace("/outfits")
+          }
           activeOpacity={0.7}
           accessibilityLabel="返回"
         >
-          <ChevronLeft size={16} color={colors.sub} strokeWidth={2.2} />
-          <Text style={styles.backText}>返回</Text>
+          <ChevronLeft size={22} color={colors.text} strokeWidth={2} />
         </TouchableOpacity>
       ) : null}
       <Text style={styles.title}>顏色牆</Text>
@@ -504,14 +505,14 @@ function relativeLabel(value: string): string {
 const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
   backBtn: {
-    flexDirection: "row",
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
-    gap: 2,
-    alignSelf: "flex-start",
-    paddingVertical: 4,
+    justifyContent: "center",
     marginBottom: 6,
+    marginLeft: -6,
   },
-  backText: { fontSize: 11, fontWeight: "700", color: colors.sub },
   title: { ...type.display, color: colors.text },
   sub: { ...type.caption, color: colors.sub, marginTop: 5, lineHeight: 18 },
   body: {},
