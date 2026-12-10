@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { router, Stack, useFocusEffect } from "expo-router";
-import { Brush } from "lucide-react-native";
+import { Brush, ChevronLeft } from "lucide-react-native";
 import { http } from "../api";
 import { COLOR_FAMILIES } from "../color";
 import { MAKEUP_PARTS, MakeupPart, MakeupPartEntry, fullUrl } from "../types";
@@ -104,6 +104,16 @@ export default function MakeupPartWallScreen() {
       ]}
     >
       <Stack.Screen options={{ headerShown: !isDesktop, title: "部位牆" }} />
+      {isDesktop ? (
+        <Pressable
+          style={styles.backBtn}
+          onPress={() => router.back()}
+          accessibilityLabel="返回"
+        >
+          <ChevronLeft size={16} color={colors.sub} strokeWidth={2.2} />
+          <Text style={styles.backText}>返回</Text>
+        </Pressable>
+      ) : null}
       <Text style={styles.title}>部位牆</Text>
       <Text style={styles.sub}>
         從框選過的妝容照，依部位與色系找回喜歡的妝感。
@@ -215,6 +225,15 @@ const styles = themedStyles((themeColors) =>
       padding: 32,
       paddingBottom: 60,
     },
+    backBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 2,
+      alignSelf: "flex-start",
+      paddingVertical: 4,
+      marginBottom: 6,
+    },
+    backText: { fontSize: 11, fontWeight: "700", color: themeColors.sub },
     title: { fontSize: 24, fontWeight: "900", color: themeColors.text },
     sub: {
       fontSize: 11,

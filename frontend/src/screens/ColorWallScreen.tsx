@@ -7,6 +7,7 @@ import {View,
   ActivityIndicator,
 } from "react-native";
 import { router, Stack, useFocusEffect } from "expo-router";
+import { ChevronLeft } from "lucide-react-native";
 import { http } from "../api";
 import { CATEGORY_LABEL, ColorExplore, ColorPaletteEntry, Item, Preferences } from "../types";
 import {
@@ -221,6 +222,17 @@ export default function ColorWallScreen() {
       scrollEnabled={!wheelDragging}
     >
       <Stack.Screen options={{ headerShown: !isDesktop }} />
+      {isDesktop ? (
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => router.back()}
+          activeOpacity={0.7}
+          accessibilityLabel="返回"
+        >
+          <ChevronLeft size={16} color={colors.sub} strokeWidth={2.2} />
+          <Text style={styles.backText}>返回</Text>
+        </TouchableOpacity>
+      ) : null}
       <Text style={styles.title}>顏色牆</Text>
       <Text style={styles.sub}>先選一個顏色，再看這個顏色有哪些衣服與穿搭</Text>
 
@@ -491,6 +503,15 @@ function relativeLabel(value: string): string {
 
 const styles = themedStyles((colors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  backBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    alignSelf: "flex-start",
+    paddingVertical: 4,
+    marginBottom: 6,
+  },
+  backText: { fontSize: 11, fontWeight: "700", color: colors.sub },
   title: { ...type.display, color: colors.text },
   sub: { ...type.caption, color: colors.sub, marginTop: 5, lineHeight: 18 },
   body: {},
