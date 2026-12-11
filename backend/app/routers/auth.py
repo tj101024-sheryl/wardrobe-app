@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from ..auth import (
     create_access_token,
@@ -27,6 +28,7 @@ from ..schemas import (
     VerificationConfirmIn,
     VerificationRequestOut,
 )
+from ..services import ai_detect
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -275,6 +277,9 @@ async def upload_avatar(
     content = await file.read()
     if len(content) > 8_000_000:
         raise HTTPException(400, "圖片不可超過 8MB")
+    check = await run_in_threadpool(ai_detect.check_image, content)
+    if ai_detect.should_block(check):
+        raise HTTPException(422, ai_detect.block_message(check, "圖片"))
     filename = f"avatar_{user.id}_{uuid.uuid4().hex}{ext}"
     (UPLOAD_DIR / filename).write_bytes(content)
     old = user.avatar_path

@@ -2,10 +2,12 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from ..auth import get_current_user
 from ..config import UPLOAD_DIR
 from ..models import User
+from ..services import ai_detect
 
 router = APIRouter(prefix="/uploads", tags=["uploads"])
 
@@ -42,13 +44,20 @@ async def upload_video(
         raise
     finally:
         await file.close()
+
+    # 影片存下來才有辦法抽幀，所以先落地、檢查後再決定去留。
+    check = await run_in_threadpool(ai_detect.check_video, dest)
+    if ai_detect.should_block(check):
+        dest.unlink(missing_ok=True)
+        raise HTTPException(422, ai_detect.block_message(check, "影片"))
+
     return {
         "path": filename,
         "url": f"/files/uploads/{filename}",
         "size": total,
         "content_type": file.content_type or "",
+        "ai_check": check.as_dict(),
     }
-
 
 
 @router.post("")
@@ -62,9 +71,15 @@ async def upload_image(
     data = await file.read()
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "圖片太大了，請選 15MB 以內的照片")
+
+    check = await run_in_threadpool(ai_detect.check_image, data)
+    if ai_detect.should_block(check):
+        raise HTTPException(422, ai_detect.block_message(check, "圖片"))
+
     filename = f"{uuid.uuid4().hex}{ext}"
     (UPLOAD_DIR / filename).write_bytes(data)
     return {
         "path": filename,
         "url": f"/files/uploads/{filename}",
+        "ai_check": check.as_dict(),
     }

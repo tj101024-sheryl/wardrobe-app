@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session, joinedload, selectinload
+from starlette.concurrency import run_in_threadpool
 
 from ..auth import get_current_user
 from ..config import INSPIRATION_DIR
@@ -33,6 +34,7 @@ from ..schemas import (
     InspirationUpdate,
     InspirationUploadOut,
 )
+from ..services import ai_detect
 from ..services.inspiration import (
     copy_feed_cover,
     cover_filename,
@@ -289,6 +291,9 @@ async def upload_cover(
     content_type = (file.content_type or "").lower()
     if content_type and not content_type.startswith("image/"):
         raise HTTPException(400, "只接受圖片檔")
+    check = await run_in_threadpool(ai_detect.check_image, content)
+    if ai_detect.should_block(check):
+        raise HTTPException(422, ai_detect.block_message(check, "圖片"))
     token = save_upload(content, content_type, file.filename or "image.jpg")
     return InspirationUploadOut(cover_token=token)
 

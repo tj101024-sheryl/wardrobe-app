@@ -1,0 +1,6 @@
+# AI 生成內容偵測用的選配依賴。
+# 沒安裝時上傳只會做中介資料檢查（不會誤擋正常照片）。
+# 安裝：pip install -r requirements-ai.txt
+torch>=2.4
+transformers>=4.44
+imageio-ffmpeg>=0.5

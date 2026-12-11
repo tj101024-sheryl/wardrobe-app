@@ -24,6 +24,7 @@ from .routers import (
     users,
     weather,
 )
+from .services import ai_detect
 
 app = FastAPI(title="穿搭衣櫃 API", version="0.1.0")
 
@@ -39,6 +40,7 @@ app.add_middleware(
 @app.on_event("startup")
 def on_startup():
     init_db()
+    ai_detect.warmup_async()
 
 
 @app.get("/api/health")

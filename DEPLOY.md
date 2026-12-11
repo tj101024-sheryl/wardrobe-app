@@ -46,6 +46,65 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 4. 在 Service → Volumes 新增 volume，掛載到 `/data`。
 5. 產生公開網域。
 
+## 免費公開網址（Cloudflare Tunnel）
+
+不付費、不用註冊，把這台電腦變成公開 https 網址。適合期末展示。
+
+```bat
+tunnel.bat
+```
+
+`tunnel.ps1` 會依序：
+
+1. 找不到 `cloudflared` 就自動下載到 `%USERPROFILE%\cloudflared\`。
+2. 沒有 `frontend/dist` 就先做 production build。
+3. 後端沒跑就啟動 `uvicorn`（port 8000）。
+4. 建立通道並印出 `https://xxx.trycloudflare.com`。
+
+特性與限制：
+
+- 網站、API、照片、AI 去背全部照常運作（都跑在這台電腦）。
+- **電腦要開著**，關機、休眠、斷網就失效。
+- **每次重開網址都會變**。
+- quick tunnel 有速率限制：短時間內重複啟動會出現
+  `429 Tunnelstore request failed`，等 10～30 分鐘再試即可。
+- 網址公開，知道連結的人都能開（`GUEST_MODE=true` 時看到的是同一份資料）。
+  展示完建議關掉視窗。
+
+想要**固定網址**又不想付費，可改用（都需要免費註冊帳號）：
+
+- ngrok：免費方案含 1 個固定 `xxx.ngrok-free.app` 網址
+- Tailscale Funnel：免費，會給固定 `https://<machine>.tailnet.ts.net`
+
+## AI 生成內容把關
+
+上傳圖片（衣櫃、穿搭照、大頭貼、靈感庫封面）與影片時，後端會檢查是否為 AI 生成：
+
+- **會擋**：檔案本身帶有生成工具簽章（Midjourney、DALL·E、Stable Diffusion、
+  Automatic1111、ComfyUI、InvokeAI、NovelAI、Adobe Firefly、FLUX、
+  Bing Image Creator、C2PA 的 `trainedAlgorithmicMedia` 等），回傳 `422`。
+- **只提示**：模型算出的 AI 可能性分數放在回應的 `ai_check.score`，
+  預設不拿來擋人——實測免費模型會把真實照片判成 0.95 以上。
+
+設定（環境變數）：
+
+| 變數 | 預設 | 說明 |
+|---|---|---|
+| `AI_DETECT_MODE` | `metadata` | `metadata` 只擋標記、`model` 連分數也擋、`warn` 只記錄、`off` 關閉 |
+| `AI_DETECT_THRESHOLD` | `0.65` | 只有 `model` 模式會用到 |
+| `AI_DETECT_MODEL` | `Organika/sdxl-detector` | HuggingFace 模型 |
+| `AI_DETECT_VIDEO_FRAMES` | `6` | 影片抽幀數 |
+
+選配依賴（沒裝也能運作，只是沒有分數）：
+
+```bash
+cd backend
+pip install -r requirements-ai.txt   # torch、transformers、imageio-ffmpeg（約 700MB）
+```
+
+> Docker 映像**沒有**包含這些依賴，雲端版只做簽章檢查；
+> 要連分數一起算，需自行在 Dockerfile 加上 `requirements-ai.txt`。
+
 ## 上線前檢查
 
 - `GUEST_MODE=false`，避免任何人共用 guest 帳號。

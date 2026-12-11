@@ -1,9 +1,9 @@
-import shutil
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from ..auth import get_current_user
 from ..color_utils import family_from_text
@@ -18,11 +18,13 @@ from ..models import (
     User,
 )
 from ..schemas import ItemCreate, ItemOut, ItemUpdate
+from ..services import ai_detect
 from ..services.social import can_view_makeup, can_view_outfit
 
 router = APIRouter(prefix="/items", tags=["items"])
 
 ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+MAX_IMAGE_BYTES = 15 * 1024 * 1024
 
 
 def _file_url(path: str | None) -> str | None:
@@ -132,10 +134,17 @@ async def _save_upload(
     ext = Path(file.filename or "img.png").suffix.lower()
     if ext not in ALLOWED_EXT:
         ext = ".png"
+    data = await file.read()
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(413, "圖片太大了，請選 15MB 以內的照片")
+
+    check = await run_in_threadpool(ai_detect.check_image, data)
+    if ai_detect.should_block(check):
+        raise HTTPException(422, ai_detect.block_message(check, "圖片"))
+
     filename = f"{uuid.uuid4().hex}{ext}"
     dest = UPLOAD_DIR / filename
-    with dest.open("wb") as f:
-        shutil.copyfileobj(file.file, f)
+    dest.write_bytes(data)
 
     import json
 

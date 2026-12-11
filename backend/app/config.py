@@ -47,6 +47,14 @@ DEV_VERIFICATION_CODES = os.getenv(
     "DEV_VERIFICATION_CODES", "true"
 ).strip().lower() in {"1", "true", "yes", "on"}
 
+# 上傳內容是否為 AI 生成（詳見 services/ai_detect.py）
+# metadata = 只擋有 AI 生成標記的檔案（預設，零誤判）
+# model = 連模型分數超過門檻也擋（誤判率高）、warn = 只記錄、off = 不檢查
+AI_DETECT_MODE = os.getenv("AI_DETECT_MODE", "metadata").strip().lower()
+AI_DETECT_THRESHOLD = float(os.getenv("AI_DETECT_THRESHOLD", "0.65"))
+AI_DETECT_MODEL = os.getenv("AI_DETECT_MODEL", "Organika/sdxl-detector")
+AI_DETECT_VIDEO_FRAMES = int(os.getenv("AI_DETECT_VIDEO_FRAMES", "6"))
+
 _default_origins = [
     "http://localhost:8190",
     "http://127.0.0.1:8190",
