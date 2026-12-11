@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 
 import jwt
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -31,9 +31,24 @@ from ..schemas import (
     VerificationConfirmIn,
     VerificationRequestOut,
 )
-from ..services import ai_detect
+from ..services import ai_detect, rate_limit
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# 同一組 Email 10 分鐘內錯 8 次、同一 IP 錯 30 次就先擋。
+login_by_email = rate_limit.SlidingCounter(limit=8, window_seconds=600)
+login_by_ip = rate_limit.SlidingCounter(limit=30, window_seconds=600)
+# 訪客帳號：同一 IP 每小時最多建 20 組，避免被大量灌帳號。
+guest_limiter = rate_limit.SlidingCounter(limit=20, window_seconds=3600)
+
+
+def client_ip(request: Request) -> str:
+    """Cloudflare 通道後面 request.client 永遠是 127.0.0.1，改看標頭。"""
+    for header in ("cf-connecting-ip", "x-forwarded-for", "x-real-ip"):
+        value = request.headers.get(header)
+        if value:
+            return value.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
 
 ALLOWED_AVATAR_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 VISIBILITIES = {"public", "followers", "private"}
@@ -59,11 +74,22 @@ def _verification_hash(user_id: int, channel: str, code: str) -> str:
 
 
 @router.post("/anonymous", response_model=TokenOut)
-def anonymous_login(db: Session = Depends(get_db)):
+def anonymous_login(
+    request: Request,
+    db: Session = Depends(get_db),
+):
     """一鍵訪客帳號：每個人一組獨立帳號，資料互不相通。
 
     訪客之後可以到註冊頁把這組帳號升級成正式帳號（資料會保留）。
     """
+    ip = client_ip(request)
+    wait = guest_limiter.retry_after(ip)
+    if wait > 0:
+        raise HTTPException(
+            429, f"建立訪客帳號太頻繁，請 {max(1, wait // 60)} 分鐘後再試"
+        )
+    guest_limiter.hit(ip)
+
     suffix = secrets.token_hex(4)
     user = User(
         email=f"guest_{suffix}@guest.local",
@@ -127,10 +153,30 @@ def register(
 
 
 @router.post("/login", response_model=TokenOut)
-def login(data: LoginIn, db: Session = Depends(get_db)):
+def login(
+    data: LoginIn,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    ip = client_ip(request)
+    email_key = data.email.strip().lower()
+
+    wait = max(
+        login_by_email.retry_after(email_key),
+        login_by_ip.retry_after(ip),
+    )
+    if wait > 0:
+        raise HTTPException(
+            429, f"嘗試次數過多，請 {max(1, wait // 60)} 分鐘後再試"
+        )
+
     user = db.query(User).filter(User.email == data.email).first()
     if not user or not verify_password(data.password, user.password_hash):
+        login_by_email.hit(email_key)
+        login_by_ip.hit(ip)
         raise HTTPException(401, "Email 或密碼錯誤")
+
+    login_by_email.clear(email_key)
     return TokenOut(access_token=create_access_token(user.id))
 
 
