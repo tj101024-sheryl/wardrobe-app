@@ -68,11 +68,10 @@ npx expo start --host lan --port 8081
 > 前端預設會跟隨 Expo 的區網位址找後端；`start.bat` 另外會設定
 > `EXPO_PUBLIC_API_URL=http://<IP>:8000`，所以多網卡時也不會打到舊 IP。
 
-> **測試階段免登入**：後端 `backend/app/config.py` 的 `GUEST_MODE = True`，
+> **測試階段免登入**：後端預設 `GUEST_MODE=true`（環境變數），
 > 開站直接進衣櫃，資料記在 `guest` 帳號下。
-> 要恢復登入：把 `GUEST_MODE` 改 `False`，
-> 並把 `frontend/src/app/index.tsx` 的重導向改回依 `useAuth().user` 判斷
-> （login/register 路由與後端帳號系統都保留著）。
+> 要恢復登入：設環境變數 `GUEST_MODE=false` 即可，前端會自動把未登入的人導到
+> `/login`（login/register 路由與後端帳號系統都保留著）。
 
 ## 功能
 
@@ -96,6 +95,20 @@ npx expo start --host lan --port 8081
 - IG 限動原生深度連結（需開發版）
 - 完整論壇／通知推播
 - 更智慧的個人化穿搭推薦
+
+## 部署
+
+完整說明見 `DEPLOY.md`。同一個 Docker 容器同時提供 Expo web、`/api` 與 `/files`，
+SQLite 與照片放在持久化磁碟（`/data`），Render 與 Railway 設定檔已附在專案根目錄。
+
+本機 production 預覽：
+
+```bash
+cd frontend && npx expo export --platform web --output-dir dist
+cd ../backend && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+開 `http://localhost:8000` 就是 production build（前端與 API 同網域）。
 
 ## 資料位置
 

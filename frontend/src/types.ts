@@ -30,12 +30,24 @@ function resolveHost(): string {
   return "127.0.0.1";
 }
 
+// Expo 開發伺服器（Metro）用的埠；網頁跑在這些埠時，後端在另一台的 8000。
+const DEV_WEB_PORTS = new Set(["8081", "19000", "19006", "3000"]);
+
+// 雲端或 uvicorn 直接把前端與 API 一起提供時，走相對路徑（同網域），
+// 這樣 https 部署不會被寫死的 :8000 破壞。
+function sameOriginBase(): string | null {
+  if (Platform.OS !== "web") return null;
+  if (typeof window === "undefined" || !window.location?.hostname) return null;
+  if (DEV_WEB_PORTS.has(window.location.port)) return null;
+  return "";
+}
+
 // start.ps1 會把目前 Wi-Fi 的 IP 寫進 EXPO_PUBLIC_API_URL，
 // 這樣即使電腦同時有多張網卡（Wi-Fi／校園網路／熱點），手機也會打到正確的後端。
 const ENV_API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? "")
   .trim()
   .replace(/\/+$/, "");
-const AUTO_API_BASE = `http://${resolveHost()}:8000`;
+const AUTO_API_BASE = sameOriginBase() ?? `http://${resolveHost()}:8000`;
 
 export function getApiBase(): string {
   return ENV_API_BASE || AUTO_API_BASE;

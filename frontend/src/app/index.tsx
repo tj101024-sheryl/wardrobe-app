@@ -6,7 +6,7 @@ import { colors, useThemeRefresh } from "../theme";
 
 export default function Index() {
   useThemeRefresh();
-  const { loading } = useAuth();
+  const { loading, user } = useAuth();
 
   if (loading) {
     return (
@@ -22,6 +22,6 @@ export default function Index() {
     );
   }
 
-  // 測試階段免登入，直接進衣櫃；要恢復登入改回 useAuth().user 判斷
-  return <Redirect href="/(tabs)" />;
+  // 有登入（或 GUEST_MODE 的 guest）才進衣櫃，否則回登入頁。
+  return <Redirect href={user ? "/(tabs)" : "/login"} />;
 }

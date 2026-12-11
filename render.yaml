@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ootd-box
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GUEST_MODE
+        value: "false"
+      - key: DATA_DIR
+        value: /data
+      - key: FRONTEND_DIST
+        value: /app/frontend/dist
+    disk:
+      name: ootd-data
+      mountPath: /data
+      sizeGB: 1

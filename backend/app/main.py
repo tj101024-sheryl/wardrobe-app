@@ -1,8 +1,9 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .config import CORS_ORIGINS, DATA_DIR, UPLOAD_DIR
+from .config import CORS_ORIGINS, DATA_DIR, FRONTEND_DIST, UPLOAD_DIR
 from .database import init_db
 from .routers import (
     auth,
@@ -64,3 +65,21 @@ app.include_router(scrape.router, prefix="/api")
 app.include_router(cutout.router, prefix="/api")
 
 app.mount("/files", StaticFiles(directory=str(DATA_DIR)), name="files")
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_frontend(full_path: str):
+    """同一個服務提供 Expo web；未知路徑回 index.html 給 SPA router。"""
+    if full_path.startswith("api/"):
+        raise HTTPException(404, "Not found")
+    index = FRONTEND_DIST / "index.html"
+    if FRONTEND_DIST.is_dir() and index.exists():
+        candidate = (FRONTEND_DIST / full_path).resolve()
+        if candidate == FRONTEND_DIST or FRONTEND_DIST in candidate.parents:
+            if candidate.is_file():
+                return FileResponse(candidate)
+        return FileResponse(index)
+    raise HTTPException(
+        404,
+        "前端尚未建置。請執行 cd frontend && npx expo export --platform web",
+    )
