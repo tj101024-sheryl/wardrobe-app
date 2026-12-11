@@ -53,6 +53,15 @@ export function getApiBase(): string {
   return ENV_API_BASE || AUTO_API_BASE;
 }
 
+/** 後端 AI 生成內容偵測結果（見 backend/app/services/ai_detect.py）。 */
+export type AiCheck = {
+  verdict: "ai" | "suspicious" | "human" | "unknown";
+  score: number;
+  reasons: string[];
+  frames: number;
+  engine: string;
+};
+
 export type Item = {
   id: number;
   name: string;

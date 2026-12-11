@@ -26,6 +26,7 @@ import {
 } from "lucide-react-native";
 import { http } from "../api";
 import {
+  AiCheck,
   BRAND_SUGGESTIONS,
   ITEM_TYPES,
   hasClothingFields,
@@ -116,6 +117,8 @@ export default function UploadScreen() {
   const [showMore, setShowMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [aiCheck, setAiCheck] = useState<AiCheck | null>(null);
+  const [aiChecking, setAiChecking] = useState(false);
   const [brandOptions, setBrandOptions] = useState<string[]>([
     ...BRAND_SUGGESTIONS,
   ]);
@@ -203,7 +206,33 @@ export default function UploadScreen() {
           quality: 0.9,
         });
     if (!result.canceled && result.assets[0]) {
-      setUri(result.assets[0].uri);
+      const pickedUri = result.assets[0].uri;
+      setUri(pickedUri);
+      void checkAi(pickedUri);
+    }
+  }
+
+  async function checkAi(assetUri: string) {
+    setAiCheck(null);
+    setAiChecking(true);
+    try {
+      const form = new FormData();
+      const filename = assetUri.split("/").pop() || "photo.jpg";
+      if (Platform.OS === "web") {
+        const blob = await (await fetch(assetUri)).blob();
+        form.append("file", blob, filename);
+      } else {
+        form.append("file", new File(assetUri) as any);
+      }
+      const res = await http.post<{ ai_check: AiCheck }>(
+        "/api/uploads/check",
+        form
+      );
+      setAiCheck(res.ai_check);
+    } catch {
+      setAiCheck(null);
+    } finally {
+      setAiChecking(false);
     }
   }
 
@@ -310,7 +339,10 @@ export default function UploadScreen() {
           {uri ? (
             <TouchableOpacity
               style={styles.previewRemove}
-              onPress={() => setUri(null)}
+              onPress={() => {
+                setUri(null);
+                setAiCheck(null);
+              }}
               activeOpacity={0.8}
             >
               <X size={14} color="#fff" />
@@ -348,6 +380,23 @@ export default function UploadScreen() {
             <Link2 size={18} color={colors.text} strokeWidth={2} />
             <Text style={styles.mediaBtnText}>貼商品連結</Text>
           </TouchableOpacity>
+
+          {aiChecking ? (
+            <Text style={styles.aiCheck}>檢查是否為 AI 生成…</Text>
+          ) : aiCheck ? (
+            <Text
+              style={[
+                styles.aiCheck,
+                aiCheck.verdict === "ai" && styles.aiCheckBlocked,
+              ]}
+            >
+              {aiCheck.verdict === "ai"
+                ? `帶有 AI 生成標記（${
+                    aiCheck.reasons[0] ?? "AI"
+                  }），無法上傳`
+                : `AI 可能性 ${Math.round(aiCheck.score * 100)}%（僅供參考）`}
+            </Text>
+          ) : null}
         </View>
       </View>
 
@@ -764,6 +813,8 @@ const styles = themedStyles((colors) => StyleSheet.create({
     minHeight: 44,
   },
   mediaBtnText: { fontSize: 13, fontWeight: "700", color: colors.text },
+  aiCheck: { fontSize: 11, color: colors.sub, marginTop: 4, lineHeight: 16 },
+  aiCheckBlocked: { color: "#c0392b", fontWeight: "700" },
   formCard: {
     marginTop: 20,
     backgroundColor: colors.card,

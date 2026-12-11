@@ -60,6 +60,19 @@ async def upload_video(
     }
 
 
+@router.post("/check")
+async def check_image(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+):
+    """只做 AI 檢查、不存檔；前端選完圖就能先顯示結果。"""
+    data = await file.read()
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, "圖片太大了，請選 15MB 以內的照片")
+    check = await run_in_threadpool(ai_detect.check_image, data)
+    return {"ai_check": check.as_dict()}
+
+
 @router.post("")
 async def upload_image(
     file: UploadFile = File(...),
