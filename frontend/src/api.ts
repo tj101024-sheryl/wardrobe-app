@@ -55,6 +55,22 @@ export async function api<T>(
   }
 
   if (!res.ok) {
+    // 登入狀態失效（換金鑰、token 過期）→ 清掉本機 token 並回登入頁，
+    // 不要讓畫面一直顯示 401 錯誤。登入/註冊端點本身不回跳。
+    if (res.status === 401 && token && !path.startsWith("/api/auth/")) {
+      setToken(null);
+      try {
+        const AsyncStorage = (
+          await import("@react-native-async-storage/async-storage")
+        ).default;
+        await AsyncStorage.removeItem("wardrobe_token");
+      } catch {
+        // 忽略儲存失敗
+      }
+      if (typeof window !== "undefined" && window.location) {
+        window.location.href = "/login";
+      }
+    }
     throw new ApiError(res.status, await parseError(res));
   }
   if (res.status === 204) return undefined as T;
