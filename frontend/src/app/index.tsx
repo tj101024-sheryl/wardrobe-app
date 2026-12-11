@@ -22,6 +22,6 @@ export default function Index() {
     );
   }
 
-  // 有登入（或 GUEST_MODE 的 guest）才進衣櫃，否則回登入頁。
+  // 有登入（含自己一組的訪客帳號）才進衣櫃，否則回登入頁。
   return <Redirect href={user ? "/(tabs)" : "/login"} />;
 }

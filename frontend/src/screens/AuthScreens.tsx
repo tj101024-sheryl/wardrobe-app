@@ -30,7 +30,7 @@ function Field({
 }
 
 export default function LoginScreen({ onSwitch }: { onSwitch: () => void }) {
-  const { login } = useAuth();
+  const { login, guestLogin } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -43,6 +43,18 @@ export default function LoginScreen({ onSwitch }: { onSwitch: () => void }) {
       await login(email.trim(), password);
     } catch (e: any) {
       setError(e.message || "登入失敗");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startGuest() {
+    setError("");
+    setBusy(true);
+    try {
+      await guestLogin();
+    } catch (e: any) {
+      setError(e.message || "訪客登入失敗");
     } finally {
       setBusy(false);
     }
@@ -101,6 +113,24 @@ export default function LoginScreen({ onSwitch }: { onSwitch: () => void }) {
               還沒有帳號？<Text style={{ color: colors.text, fontWeight: "700" }}>註冊</Text>
             </Text>
           </TouchableOpacity>
+
+          <View style={authStyles.divider}>
+            <View style={authStyles.dividerLine} />
+            <Text style={authStyles.dividerText}>或</Text>
+            <View style={authStyles.dividerLine} />
+          </View>
+
+          <TouchableOpacity
+            style={[authStyles.ghostButton, busy && { opacity: 0.6 }]}
+            onPress={startGuest}
+            disabled={busy}
+            activeOpacity={0.85}
+          >
+            <Text style={authStyles.ghostText}>先以訪客身分開始</Text>
+          </TouchableOpacity>
+          <Text style={authStyles.hint}>
+            訪客資料只存在這台裝置，之後可以再註冊保留
+          </Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -243,4 +273,28 @@ const authStyles = StyleSheet.create({
   buttonText: { color: "#fff", fontSize: 15, fontWeight: "700" },
   error: { color: colors.danger, marginTop: 14, fontSize: 13 },
   switch: { textAlign: "center", color: colors.sub, fontSize: 14 },
+  divider: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 18,
+  },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  dividerText: { fontSize: 11, color: colors.faint },
+  ghostButton: {
+    marginTop: 12,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 13,
+    alignItems: "center",
+  },
+  ghostText: { fontSize: 14, fontWeight: "700", color: colors.text },
+  hint: {
+    marginTop: 8,
+    fontSize: 11,
+    color: colors.faint,
+    textAlign: "center",
+    lineHeight: 16,
+  },
 });

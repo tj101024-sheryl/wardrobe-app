@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Modal,
   Platform,
@@ -14,9 +13,10 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { File } from "expo-file-system";
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import { useAuth } from "../../auth";
 import { http } from "../../api";
+import { confirmAction } from "../../dialog";
 import {
   SettingsButton,
   SettingsInput,
@@ -24,7 +24,7 @@ import {
   SettingsSection,
 } from "../../components/SettingsUI";
 import { fullUrl, type User } from "../../types";
-import { themedStyles, useThemeRefresh } from "../../theme";
+import { radius, themedStyles, useThemeRefresh } from "../../theme";
 
 export default function AccountSettingsScreen() {
   const { user } = useAuth();
@@ -195,50 +195,40 @@ function AccountForm({ user }: { user: User }) {
   }
 
   function removeAvatar() {
-    Alert.alert("移除大頭貼", "要改用字母大頭貼嗎？", [
-      { text: "取消", style: "cancel" },
-      {
-        text: "移除",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await http.del("/api/auth/me/avatar");
-            await refresh();
-            setNotice("已移除大頭貼");
-          } catch (e: any) {
-            setError(e.message);
-          }
-        },
-      },
-    ]);
+    void (async () => {
+      const ok = await confirmAction("移除大頭貼", "要改用字母大頭貼嗎？", "移除");
+      if (!ok) return;
+      try {
+        await http.del("/api/auth/me/avatar");
+        await refresh();
+        setNotice("已移除大頭貼");
+      } catch (e: any) {
+        setError(e.message);
+      }
+    })();
   }
 
   function toggleActive() {
     const next = !(user?.is_active ?? true);
-    Alert.alert(
-      next ? "重新啟用帳號" : "停用帳號",
-      next
-        ? "重新啟用後，你的公開檔案會再次顯示。"
-        : "停用後公開檔案會隱藏，但資料不會刪除，之後可以重新啟用。",
-      [
-        { text: "取消", style: "cancel" },
-        {
-          text: next ? "重新啟用" : "停用",
-          style: next ? "default" : "destructive",
-          onPress: async () => {
-            try {
-              await http.post(
-                next ? "/api/users/me/reactivate" : "/api/users/me/deactivate"
-              );
-              await refresh();
-              setNotice(next ? "帳號已重新啟用" : "帳號已停用");
-            } catch (e: any) {
-              setError(e.message);
-            }
-          },
-        },
-      ]
-    );
+    void (async () => {
+      const ok = await confirmAction(
+        next ? "重新啟用帳號" : "停用帳號",
+        next
+          ? "重新啟用後，你的公開檔案會再次顯示。"
+          : "停用後公開檔案會隱藏，但資料不會刪除，之後可以重新啟用。",
+        next ? "重新啟用" : "停用"
+      );
+      if (!ok) return;
+      try {
+        await http.post(
+          next ? "/api/users/me/reactivate" : "/api/users/me/deactivate"
+        );
+        await refresh();
+        setNotice(next ? "帳號已重新啟用" : "帳號已停用");
+      } catch (e: any) {
+        setError(e.message);
+      }
+    })();
   }
 
   return (
@@ -248,6 +238,22 @@ function AccountForm({ user }: { user: User }) {
       keyboardShouldPersistTaps="handled"
     >
       <Stack.Screen options={{ title: "帳號與安全" }} />
+
+      {user.is_guest ? (
+        <View style={styles.guestBox}>
+          <Text style={styles.guestTitle}>目前是訪客帳號</Text>
+          <Text style={styles.guestText}>
+            資料只存在這台裝置。註冊後會保留目前所有資料，也能在其他裝置登入。
+          </Text>
+          <TouchableOpacity
+            style={styles.guestBtn}
+            onPress={() => router.push("/register")}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.guestBtnText}>註冊保留資料</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       <View style={styles.avatarSection}>
         <View style={styles.avatarWrap}>
@@ -522,6 +528,25 @@ const styles = themedStyles((colors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
     center: { alignItems: "center", justifyContent: "center" },
+    guestBox: {
+      marginHorizontal: 16,
+      marginTop: 16,
+      padding: 14,
+      borderRadius: radius.lg,
+      backgroundColor: colors.chip,
+      gap: 6,
+    },
+    guestTitle: { fontSize: 13, fontWeight: "800", color: colors.text },
+    guestText: { fontSize: 11.5, color: colors.sub, lineHeight: 17 },
+    guestBtn: {
+      alignSelf: "flex-start",
+      marginTop: 4,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: radius.md,
+      backgroundColor: colors.primary,
+    },
+    guestBtnText: { color: "#fff", fontSize: 12, fontWeight: "700" },
     avatarSection: {
       alignItems: "center",
       paddingTop: 20,

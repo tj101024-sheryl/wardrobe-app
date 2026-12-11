@@ -253,8 +253,15 @@ def delete_item(
             f = folder / p
             if f.exists():
                 f.unlink()
+    # 先清掉所有引用，否則穿搭會指向已刪除的單品而整頁 500。
     db.query(MakeupRecipeItem).filter(
         MakeupRecipeItem.item_id == item.id
+    ).delete(synchronize_session=False)
+    db.query(OutfitItem).filter(
+        OutfitItem.item_id == item.id
+    ).delete(synchronize_session=False)
+    db.query(OutfitProduct).filter(
+        OutfitProduct.item_id == item.id
     ).delete(synchronize_session=False)
     db.delete(item)
     db.commit()

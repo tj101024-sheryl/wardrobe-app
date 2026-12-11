@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import Constants from "expo-constants";
 import { Stack } from "expo-router";
 import {
@@ -7,6 +7,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "../../components/SettingsUI";
+import { notify } from "../../dialog";
 import { themedStyles, useThemeRefresh } from "../../theme";
 
 export default function AboutSettingsScreen() {
@@ -14,7 +15,7 @@ export default function AboutSettingsScreen() {
   const version = Constants.expoConfig?.version ?? "1.0.0";
 
   function showPolicy(title: string, body: string) {
-    Alert.alert(title, body);
+    notify(title, body);
   }
 
   return (

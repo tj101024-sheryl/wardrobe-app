@@ -6,7 +6,6 @@ import {View,
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  Alert,
   Image,
 } from "react-native";
 import { useFocusEffect, router } from "expo-router";
@@ -40,6 +39,7 @@ import {
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 import { useResponsive } from "../responsive";
 import { openedReminder, reminderLabel } from "../cosmetics";
+import { confirmAction, notify } from "../dialog";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
 
 function ChipRow({
@@ -195,7 +195,7 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
         price,
         length_cm: lengthCm ? Number(lengthCm) : null,
       });
-      Alert.alert("已更新");
+      notify("已更新");
       load();
     } catch (e: any) {
       setError(e.message);
@@ -206,21 +206,14 @@ export default function ItemDetailScreen({ itemId }: { itemId: number }) {
 
   async function removeItem() {
     if (!item) return;
-    Alert.alert("刪除項目", "確定要刪掉這件嗎？", [
-      { text: "取消", style: "cancel" },
-      {
-        text: "刪除",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await http.del(`/api/items/${item.id}`);
-            router.back();
-          } catch (e: any) {
-            setError(e.message);
-          }
-        },
-      },
-    ]);
+    const ok = await confirmAction("刪除項目", "確定要刪掉這件嗎？", "刪除");
+    if (!ok) return;
+    try {
+      await http.del(`/api/items/${item.id}`);
+      router.back();
+    } catch (e: any) {
+      setError(e.message);
+    }
   }
 
   if (loading) {

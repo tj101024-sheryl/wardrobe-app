@@ -68,10 +68,9 @@ npx expo start --host lan --port 8081
 > 前端預設會跟隨 Expo 的區網位址找後端；`start.bat` 另外會設定
 > `EXPO_PUBLIC_API_URL=http://<IP>:8000`，所以多網卡時也不會打到舊 IP。
 
-> **測試階段免登入**：後端預設 `GUEST_MODE=true`（環境變數），
-> 開站直接進衣櫃，資料記在 `guest` 帳號下。
-> 要恢復登入：設環境變數 `GUEST_MODE=false` 即可，前端會自動把未登入的人導到
-> `/login`（login/register 路由與後端帳號系統都保留著）。
+> **登入方式**：預設要登入才能使用。登入頁有「先以訪客身分開始」，
+> 會為**每個瀏覽器**建立一組獨立帳號（`POST /api/auth/anonymous`），
+> 資料互不相通；之後可到「設定 → 帳號與安全 → 註冊保留資料」升級成正式帳號。
 
 ## 功能
 

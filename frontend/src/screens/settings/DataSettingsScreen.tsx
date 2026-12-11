@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import {
-  Alert,
   Platform,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Stack } from "expo-router";
 import { http } from "../../api";
+import { confirmAction } from "../../dialog";
 import {
   SettingsButton,
   SettingsNote,
@@ -63,25 +63,24 @@ export default function DataSettingsScreen() {
   }
 
   function clearCache() {
-    Alert.alert("清除快取", "會清除圖片與列表的離線快取，不會刪除帳號資料。", [
-      { text: "取消", style: "cancel" },
-      {
-        text: "清除",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            const keys = await AsyncStorage.getAllKeys();
-            const cacheKeys = keys.filter((key) =>
-              key.startsWith("wardrobe-cache:")
-            );
-            if (cacheKeys.length) await AsyncStorage.multiRemove(cacheKeys);
-            setNotice(`已清除 ${cacheKeys.length} 筆快取`);
-          } catch (e: any) {
-            setError(e.message || "清除失敗");
-          }
-        },
-      },
-    ]);
+    void (async () => {
+      const ok = await confirmAction(
+        "清除快取",
+        "會清除圖片與列表的離線快取，不會刪除帳號資料。",
+        "清除"
+      );
+      if (!ok) return;
+      try {
+        const keys = await AsyncStorage.getAllKeys();
+        const cacheKeys = keys.filter((key) =>
+          key.startsWith("wardrobe-cache:")
+        );
+        if (cacheKeys.length) await AsyncStorage.multiRemove(cacheKeys);
+        setNotice(`已清除 ${cacheKeys.length} 筆快取`);
+      } catch (e: any) {
+        setError(e.message || "清除失敗");
+      }
+    })();
   }
 
   return (

@@ -32,6 +32,7 @@ class UserOut(BaseModel):
     phone_verified: bool = False
     avatar_url: str | None = None
     is_active: bool = True
+    is_guest: bool = False
     default_outfit_visibility: str = "public"
     default_makeup_visibility: str = "public"
     allow_search: bool = True

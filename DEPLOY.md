@@ -27,7 +27,6 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 4. 確認有 1GB persistent disk，掛載在 `/data`。
 5. 設定環境變數：
    - `SECRET_KEY`：Render 自動產生
-   - `GUEST_MODE=false`（公開上線建議關閉免登入）
    - `DATA_DIR=/data`
    - `FRONTEND_DIST=/app/frontend/dist`
 6. 部署完成後開 `https://<service>.onrender.com`。
@@ -40,7 +39,6 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 2. Railway 會讀取根目錄 `Dockerfile` 與 `railway.json`。
 3. 在 Service → Variables 設定：
    - `SECRET_KEY`
-   - `GUEST_MODE=false`
    - `DATA_DIR=/data`
    - `FRONTEND_DIST=/app/frontend/dist`
 4. 在 Service → Volumes 新增 volume，掛載到 `/data`。
@@ -68,7 +66,7 @@ tunnel.bat
 - **每次重開網址都會變**。
 - quick tunnel 有速率限制：短時間內重複啟動會出現
   `429 Tunnelstore request failed`，等 10～30 分鐘再試即可。
-- 網址公開，知道連結的人都能開（`GUEST_MODE=true` 時看到的是同一份資料）。
+- 網址公開，知道連結的人會看到**登入頁**；資料只有登入該帳號的人看得到。
   展示完建議關掉視窗。
 
 想要**固定網址**又不想付費，可改用（都需要免費註冊帳號）：
@@ -107,8 +105,8 @@ pip install -r requirements-ai.txt   # torch、transformers、imageio-ffmpeg（�
 
 ## 上線前檢查
 
-- `GUEST_MODE=false`，避免任何人共用 guest 帳號。
-- `SECRET_KEY` 不是預設值。
+- 沒有共用帳號：未登入一律 401，訪客是每個瀏覽器各自一組帳號
+- `SECRET_KEY` 不是預設值
 - `/data` 有掛載 persistent disk。
 - 備份 `wardrobe.db` 與 `uploads/`。
 - 摳圖功能需要 `rembg[cpu]`；目前映像檔未安裝，未安裝時會回傳提示訊息。

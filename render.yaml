@@ -9,8 +9,6 @@ services:
     envVars:
       - key: SECRET_KEY
         generateValue: true
-      - key: GUEST_MODE
-        value: "false"
       - key: DATA_DIR
         value: /data
       - key: FRONTEND_DIST

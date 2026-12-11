@@ -102,6 +102,7 @@ export type User = {
   phone_verified: boolean;
   avatar_url: string | null;
   is_active: boolean;
+  is_guest: boolean;
   default_outfit_visibility: string;
   default_makeup_visibility: string;
   allow_search: boolean;

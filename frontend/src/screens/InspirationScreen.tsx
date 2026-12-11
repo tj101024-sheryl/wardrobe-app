@@ -5,7 +5,6 @@ import React, {
   useState,
 } from "react";
 import {ActivityIndicator,
-  Alert,
   Image,
   Linking,
   Modal,
@@ -32,6 +31,7 @@ import {
 } from "lucide-react-native";
 import { http, getWithRetry } from "../api";
 import { getWithCache } from "../cache";
+import { confirmAction } from "../dialog";
 import {
   INSPIRATION_CONTENT_LABEL,
   INSPIRATION_KIND_TITLE,
@@ -345,24 +345,21 @@ export default function InspirationScreen() {
     }
   }
 
-  function deleteItem(item: InspirationItem) {
-    Alert.alert("刪除項目", "這則靈感會從兩個庫一起刪除，確定嗎？", [
-      { text: "取消", style: "cancel" },
-      {
-        text: "刪除",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await http.del(`/api/inspiration/${item.id}`);
-            setItems((prev) => prev.filter((row) => row.id !== item.id));
-            setMenuItem(null);
-            setNotice("已刪除項目");
-          } catch (e: any) {
-            setError(e.message);
-          }
-        },
-      },
-    ]);
+  async function deleteItem(item: InspirationItem) {
+    const ok = await confirmAction(
+      "刪除項目",
+      "這則靈感會從兩個庫一起刪除，確定嗎？",
+      "刪除"
+    );
+    if (!ok) return;
+    try {
+      await http.del(`/api/inspiration/${item.id}`);
+      setItems((prev) => prev.filter((row) => row.id !== item.id));
+      setMenuItem(null);
+      setNotice("已刪除項目");
+    } catch (e: any) {
+      setError(e.message);
+    }
   }
 
   async function saveMenuEdit(item: InspirationItem) {

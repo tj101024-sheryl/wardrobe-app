@@ -5,17 +5,20 @@ import secrets
 import uuid
 from datetime import datetime, timedelta
 
+import jwt
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from ..auth import (
+    bearer_scheme,
     create_access_token,
     get_current_user,
     hash_password,
     verify_password,
 )
-from ..config import DEV_VERIFICATION_CODES, SECRET_KEY, UPLOAD_DIR
+from ..config import ALGORITHM, DEV_VERIFICATION_CODES, SECRET_KEY, UPLOAD_DIR
 from ..database import get_db
 from ..models import User, VerificationCode
 from ..schemas import (
@@ -55,12 +58,63 @@ def _verification_hash(user_id: int, channel: str, code: str) -> str:
     ).hexdigest()
 
 
+@router.post("/anonymous", response_model=TokenOut)
+def anonymous_login(db: Session = Depends(get_db)):
+    """一鍵訪客帳號：每個人一組獨立帳號，資料互不相通。
+
+    訪客之後可以到註冊頁把這組帳號升級成正式帳號（資料會保留）。
+    """
+    suffix = secrets.token_hex(4)
+    user = User(
+        email=f"guest_{suffix}@guest.local",
+        username=f"guest_{suffix}",
+        display_name="訪客",
+        password_hash=hash_password(secrets.token_urlsafe(24)),
+        is_guest=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return TokenOut(access_token=create_access_token(user.id))
+
+
 @router.post("/register", response_model=TokenOut)
-def register(data: RegisterIn, db: Session = Depends(get_db)):
-    if db.query(User).filter(User.email == data.email).first():
+def register(
+    data: RegisterIn,
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+):
+    # 如果目前是訪客，註冊時直接升級這個帳號，衣櫃與穿搭都會留著。
+    guest: User | None = None
+    if creds is not None:
+        try:
+            payload = jwt.decode(
+                creds.credentials, SECRET_KEY, algorithms=[ALGORITHM]
+            )
+            candidate = db.get(User, int(payload["sub"]))
+            if candidate is not None and candidate.is_guest:
+                guest = candidate
+        except (jwt.PyJWTError, KeyError, ValueError):
+            guest = None
+
+    email_owner = db.query(User).filter(User.email == data.email).first()
+    if email_owner is not None and email_owner is not guest:
         raise HTTPException(400, "這個 Email 已被註冊")
-    if db.query(User).filter(User.username == data.username).first():
+    name_owner = db.query(User).filter(User.username == data.username).first()
+    if name_owner is not None and name_owner is not guest:
         raise HTTPException(400, "這個使用者名稱已被使用")
+
+    if guest is not None:
+        guest.email = data.email
+        guest.username = data.username
+        guest.password_hash = hash_password(data.password)
+        guest.is_guest = False
+        if not guest.display_name or guest.display_name == "訪客":
+            guest.display_name = data.username
+        db.commit()
+        db.refresh(guest)
+        return TokenOut(access_token=create_access_token(guest.id))
+
     user = User(
         email=data.email,
         username=data.username,

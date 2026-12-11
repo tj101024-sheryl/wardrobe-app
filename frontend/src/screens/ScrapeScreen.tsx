@@ -7,11 +7,11 @@ import {View,
   ScrollView,
   Image,
   ActivityIndicator,
-  Alert,
   Platform,
 } from "react-native";
 import { router } from "expo-router";
 import { http } from "../api";
+import { chooseAction } from "../dialog";
 import { ITEM_TYPES, BRAND_SUGGESTIONS, ScrapeResult, joinEfficacy } from "../types";
 import { CategoryPicker, EfficacyPicker } from "../components/CategoryPickers";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
@@ -131,19 +131,20 @@ export default function ScrapeScreen() {
     if (ok > 0) {
       setNotice(`已存入衣櫃 ${ok} 張${fail ? `，失敗 ${fail} 張` : ""}`);
       setSelected(new Set());
-      Alert.alert(
-        "已存入衣櫃",
-        `成功 ${ok} 張${fail ? `，失敗 ${fail} 張` : ""}`,
-        [
+      // 網頁版已有上方提示，不再跳對話框。
+      if (Platform.OS !== "web") {
+        chooseAction(
+          "已存入衣櫃",
+          `成功 ${ok} 張${fail ? `，失敗 ${fail} 張` : ""}`,
           {
-            text: "繼續抓圖",
+            label: "繼續抓圖",
             onPress: () => {
               setSelected(new Set());
             },
           },
-          { text: "回衣櫃", onPress: () => router.push("/(tabs)") },
-        ]
-      );
+          { label: "回衣櫃", onPress: () => router.push("/(tabs)") }
+        );
+      }
     } else {
       setError("所有圖片都下載失敗，請換一張或改用截圖上傳");
     }

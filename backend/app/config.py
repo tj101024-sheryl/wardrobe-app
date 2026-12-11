@@ -29,17 +29,15 @@ SAFE_FETCH_MAX_BYTES = 3_000_000
 SAFE_IMAGE_MAX_BYTES = 6_000_000
 SAFE_FETCH_MAX_REDIRECTS = 3
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-me-in-production")
+SECRET_KEY = os.getenv(
+    "SECRET_KEY", "c2ab9f35c2811d00711711608eeadf551d18862fe152cb33eec8f7815176dcdf"
+)
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 14
 
-# 測試階段免登入：改 False 即恢復需登入。公開部署務必設 GUEST_MODE=false。
-GUEST_MODE = os.getenv("GUEST_MODE", "true").strip().lower() in {
-    "1",
-    "true",
-    "yes",
-    "on",
-}
+# 免登入模式已移除：早期 GUEST_MODE=true 會讓所有未登入的人共用同一個帳號
+# （等於別人看得到、改得到你的資料）。要「不用註冊就能用」請改用
+# POST /api/auth/anonymous，每個瀏覽器各自一組獨立帳號。
 
 # 課堂專題沒有寄信／簡訊服務：驗證碼直接回傳給前端顯示。
 # 正式上線請改成 False，並接上 Email／SMS 寄送。

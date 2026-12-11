@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react-native";
 import { http } from "../api";
+import { chooseAction } from "../dialog";
 import {
   AiCheck,
   BRAND_SUGGESTIONS,
@@ -273,10 +274,12 @@ export default function UploadScreen() {
       form.append("tags", "[]");
 
       await http.post("/api/items", form);
-      Alert.alert("已存入收納", undefined, [
-        { text: "繼續上傳", onPress: () => reset() },
-        { text: "回首頁", onPress: () => router.push("/(tabs)") },
-      ]);
+      chooseAction(
+        "已存入收納",
+        undefined,
+        { label: "繼續上傳", onPress: () => reset() },
+        { label: "回首頁", onPress: () => router.push("/(tabs)") }
+      );
     } catch (e: any) {
       setError(e.message);
     } finally {
