@@ -1,0 +1,3 @@
+# Cloudflare Pages：讓 SPA 的深層路徑（例如 /outfits、/item/3）也能開啟。
+# 找不到實體檔案時，回傳 index.html（HTTP 200），由前端路由接手。
+/*    /index.html   200
