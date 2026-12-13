@@ -28,7 +28,14 @@ type ImportCounts = {
     content_categories: number;
     files: number;
   };
-  skipped: { items: number; outfits: number; recipes: number; duplicates: number };
+  skipped: {
+    items: number;
+    outfits: number;
+    recipes: number;
+    duplicates: number;
+    missing_files: number;
+    empty_outfits: number;
+  };
   backup?: string | null;
 };
 
@@ -40,10 +47,13 @@ function summaryText(counts: ImportCounts): string {
     `妝容 ${added.recipes} 筆`,
     `分類 ${added.categories + added.content_categories} 筆`,
   ];
-  const skippedTotal =
-    skipped.items + skipped.outfits + skipped.recipes;
+  const skippedParts = [
+    skipped.duplicates ? `重複 ${skipped.duplicates} 筆` : "",
+    skipped.missing_files ? `缺圖 ${skipped.missing_files} 筆` : "",
+    skipped.empty_outfits ? `空穿搭 ${skipped.empty_outfits} 筆` : "",
+  ].filter(Boolean);
   return `將新增：${parts.join("、")}${
-    skippedTotal ? `；略過重複 ${skippedTotal} 筆` : ""
+    skippedParts.length ? `；略過（${skippedParts.join("、")}）` : ""
   }`;
 }
 

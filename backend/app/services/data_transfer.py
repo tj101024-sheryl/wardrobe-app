@@ -401,6 +401,7 @@ def import_zip(
                 "recipes": 0,
                 "duplicates": 0,
                 "missing_files": 0,
+                "empty_outfits": 0,
             },
             "backup": None,
         }
@@ -471,6 +472,18 @@ def import_zip(
                 if (title, date) in existing_outfits:
                     result["skipped"]["outfits"] += 1
                     result["skipped"]["duplicates"] += 1
+                    continue
+
+                # 這筆穿搭引用的單品如果全部被略過（缺圖/重複），留著只會變成空穿搭。
+                links = row.get("item_links") or []
+                resolved = [
+                    item_map.get(link.get("item_id"))
+                    for link in links
+                    if isinstance(link, dict)
+                ]
+                if links and not any(resolved):
+                    result["skipped"]["outfits"] += 1
+                    result["skipped"]["empty_outfits"] += 1
                     continue
 
                 photo_names: dict[str, str] = {}

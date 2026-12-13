@@ -189,3 +189,53 @@ def test_missing_image_in_zip_is_skipped(env):
     )
     assert result["added"]["items"] == 0
     assert result["skipped"]["items"] == 1
+
+def test_outfit_is_skipped_when_all_its_items_are_skipped(env):
+    """穿搭引用的單品全部缺圖 → 不要留下空穿搭。"""
+    db, source, target, uploads, cutouts, shares, db_path = env
+    item = _add_item(db, source, uploads, "有圖衣", PNG + b"d")
+    outfit = Outfit(user_id=source.id, title="約會", date="2026-12-02")
+    db.add(outfit)
+    db.commit()
+    db.refresh(outfit)
+    db.add(OutfitItem(outfit_id=outfit.id, item_id=item.id))
+    db.commit()
+
+    blob = data_transfer.export_zip(
+        db, source, upload_dir=uploads, cutout_dir=cutouts, share_dir=shares
+    )
+
+    # 移除所有圖片檔
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(blob)) as source_zip:
+        with zipfile.ZipFile(buffer, "w") as target_zip:
+            for entry in source_zip.namelist():
+                if entry.startswith("files/"):
+                    continue
+                target_zip.writestr(entry, source_zip.read(entry))
+    buffer.seek(0)
+
+    preview = data_transfer.import_zip(
+        db,
+        target,
+        buffer.getvalue(),
+        dry_run=True,
+        upload_dir=uploads,
+        cutout_dir=cutouts,
+        db_path=db_path,
+    )
+    assert preview["added"]["items"] == 0
+    assert preview["added"]["outfits"] == 0
+    assert preview["skipped"]["empty_outfits"] == 1
+
+    result = data_transfer.import_zip(
+        db,
+        target,
+        buffer.getvalue(),
+        upload_dir=uploads,
+        cutout_dir=cutouts,
+        db_path=db_path,
+    )
+    assert result["added"]["outfits"] == 0
+    assert result["skipped"]["empty_outfits"] == 1
+    assert db.query(Outfit).filter(Outfit.user_id == target.id).count() == 0
