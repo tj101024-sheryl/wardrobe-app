@@ -49,6 +49,34 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 ALLOWED_AVATAR_EXT = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+AVATAR_EXT_BY_TYPE = {
+    "image/jpeg": ".jpg",
+    "image/jpg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
+MAX_AVATAR_BYTES = 15 * 1024 * 1024
+
+
+def _sniff_image_ext(content: bytes) -> str:
+    """用檔案內容判斷圖片格式，避免瀏覽器沒給副檔名或 MIME。"""
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(io.BytesIO(content)) as image:
+            fmt = (image.format or "").lower()
+    except Exception:
+        return ""
+    return {
+        "jpeg": ".jpg",
+        "jpg": ".jpg",
+        "png": ".png",
+        "webp": ".webp",
+        "gif": ".gif",
+    }.get(fmt, "")
 VISIBILITIES = {"public", "followers", "private"}
 
 
@@ -352,12 +380,20 @@ async def upload_avatar(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    ext = Path(file.filename or "avatar.jpg").suffix.lower()
+    content = await file.read()
+    if len(content) > MAX_AVATAR_BYTES:
+        raise HTTPException(413, "圖片不可超過 15MB")
+
+    # 瀏覽器（Expo web）給的檔名常常沒有副檔名，甚至 content-type 是
+    # application/octet-stream，所以三段都試：檔名 → MIME → 看圖片內容。
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in ALLOWED_AVATAR_EXT:
+        ext = AVATAR_EXT_BY_TYPE.get((file.content_type or "").lower(), "")
+    if ext not in ALLOWED_AVATAR_EXT:
+        ext = _sniff_image_ext(content)
     if ext not in ALLOWED_AVATAR_EXT:
         raise HTTPException(400, "只接受 jpg、png、webp 或 gif")
-    content = await file.read()
-    if len(content) > 8_000_000:
-        raise HTTPException(400, "圖片不可超過 8MB")
+
     check = await run_in_threadpool(ai_detect.check_image, content)
     if ai_detect.should_block(check):
         raise HTTPException(422, ai_detect.block_message(check, "圖片"))

@@ -175,14 +175,32 @@ function AccountForm({ user }: { user: User }) {
       if (result.canceled || !result.assets[0]) return;
       setUploading(true);
       setError("");
-      const uri = result.assets[0].uri;
-      const filename = uri.split("/").pop() || "avatar.jpg";
+      const asset = result.assets[0];
+      const uri = asset.uri;
       const form = new FormData();
+
+      // 網頁版的 blob URL 沒有副檔名（blob:http://.../uuid），
+      // 直接送會被後端擋掉，所以用 MIME type 補一個。
+      const fallbackExt = (mime: string) => {
+        if (mime.includes("png")) return ".png";
+        if (mime.includes("webp")) return ".webp";
+        if (mime.includes("gif")) return ".gif";
+        return ".jpg";
+      };
+
       if (Platform.OS === "web") {
         const blob = await (await fetch(uri)).blob();
+        const rawName = asset.fileName || uri.split("/").pop() || "";
+        const filename = /\.(jpe?g|png|webp|gif)$/i.test(rawName)
+          ? rawName
+          : `avatar${fallbackExt(blob.type || asset.mimeType || "")}`;
         form.append("file", blob, filename);
       } else {
-        form.append("file", new File(uri) as any);
+        const rawName = asset.fileName || uri.split("/").pop() || "";
+        const filename = /\.(jpe?g|png|webp|gif)$/i.test(rawName)
+          ? rawName
+          : `avatar${fallbackExt(asset.mimeType || "")}`;
+        form.append("file", new File(uri) as any, filename);
       }
       await http.post("/api/auth/me/avatar", form);
       await refresh();
