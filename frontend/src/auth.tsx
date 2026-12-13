@@ -21,6 +21,7 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 const KEY = "wardrobe_token";
+const DEMO = process.env.EXPO_PUBLIC_DEMO === "true";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -76,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function guestLogin() {
     const res = await http.post<{ access_token: string }>(
-      "/api/auth/anonymous",
+      DEMO ? "/api/auth/demo" : "/api/auth/anonymous",
       {}
     );
     await saveSession(res.access_token);

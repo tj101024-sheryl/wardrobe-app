@@ -29,9 +29,15 @@ SAFE_FETCH_MAX_BYTES = 3_000_000
 SAFE_IMAGE_MAX_BYTES = 6_000_000
 SAFE_FETCH_MAX_REDIRECTS = 3
 
-SECRET_KEY = os.getenv(
-    "SECRET_KEY", "c2ab9f35c2811d00711711608eeadf551d18862fe152cb33eec8f7815176dcdf"
-)
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if len(SECRET_KEY) < 32:
+    raise RuntimeError(
+        "SECRET_KEY 未設定（或太短）。請在啟動前設定環境變數 SECRET_KEY，"
+        "長度至少 32 字元，例如：\n"
+        "  PowerShell: $env:SECRET_KEY = \"<亂數字串>\"\n"
+        "  bash:       export SECRET_KEY=\"<亂數字串>\"\n"
+        "設定一次後就不要再更換，換了所有已登入的使用者都會被登出。"
+    )
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 14
 
@@ -52,6 +58,9 @@ AI_DETECT_MODE = os.getenv("AI_DETECT_MODE", "metadata").strip().lower()
 AI_DETECT_THRESHOLD = float(os.getenv("AI_DETECT_THRESHOLD", "0.65"))
 AI_DETECT_MODEL = os.getenv("AI_DETECT_MODEL", "Organika/sdxl-detector")
 AI_DETECT_VIDEO_FRAMES = int(os.getenv("AI_DETECT_VIDEO_FRAMES", "6"))
+
+# 測試／展示用：DEMO_MODE=true 時，/api/auth/demo 會直接登入固定的 demo 帳號
+DEMO_MODE = os.getenv("DEMO_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
 
 _default_origins = [
     "http://localhost:8190",

@@ -4,12 +4,13 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import CORS_ORIGINS, DATA_DIR, FRONTEND_DIST, UPLOAD_DIR
-from .database import init_db
+from .database import init_db, log_db_snapshot
 from .routers import (
     auth,
     categories,
     content_categories,
     cutout,
+    data,
     explore,
     feed,
     insights,
@@ -40,6 +41,7 @@ app.add_middleware(
 @app.on_event("startup")
 def on_startup():
     init_db()
+    log_db_snapshot()
     ai_detect.warmup_async()
 
 
@@ -49,6 +51,7 @@ def health():
 
 
 app.include_router(auth.router, prefix="/api")
+app.include_router(data.router, prefix="/api")
 app.include_router(items.router, prefix="/api")
 app.include_router(categories.router, prefix="/api")
 app.include_router(content_categories.router, prefix="/api")

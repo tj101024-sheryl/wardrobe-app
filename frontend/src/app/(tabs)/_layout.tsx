@@ -1,6 +1,12 @@
 import { useState } from "react";
-import { Tabs, router } from "expo-router";
-import { Platform, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Redirect, Tabs, router } from "expo-router";
+import {
+  ActivityIndicator,
+  Platform,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import {
   LucideIcon,
   Menu,
@@ -13,6 +19,7 @@ import {
 import { colors, themedStyles, useThemeRefresh } from "../../theme";
 import { useResponsive } from "../../responsive";
 import AddSheet from "../../components/AddSheet";
+import { useAuth } from "../../auth";
 
 function TabIcon({
   Icon,
@@ -36,6 +43,17 @@ export default function TabsLayout() {
   useThemeRefresh();
   const { isDesktop } = useResponsive();
   const [addOpen, setAddOpen] = useState(false);
+  const { user, loading } = useAuth();
+
+  // 未登入不要把畫面畫出來，避免先顯示再一堆 401。
+  if (loading) {
+    return (
+      <View style={tabStyles.guard}>
+        <ActivityIndicator color={colors.text} />
+      </View>
+    );
+  }
+  if (!user) return <Redirect href="/login" />;
 
   return (
     <>
@@ -130,6 +148,12 @@ export default function TabsLayout() {
 }
 
 const tabStyles = themedStyles((colors) => StyleSheet.create({
+  guard: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.bg,
+  },
   hidden: { display: "none" },
   bar: {
     backgroundColor: colors.card,

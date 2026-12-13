@@ -244,14 +244,24 @@ function AccountForm({ user }: { user: User }) {
           <Text style={styles.guestTitle}>目前是訪客帳號</Text>
           <Text style={styles.guestText}>
             資料只存在這台裝置。註冊後會保留目前所有資料，也能在其他裝置登入。
+            如果你本來就有帳號，直接登入即可（訪客資料不會帶過去）。
           </Text>
-          <TouchableOpacity
-            style={styles.guestBtn}
-            onPress={() => router.push("/register")}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.guestBtnText}>註冊保留資料</Text>
-          </TouchableOpacity>
+          <View style={styles.guestActions}>
+            <TouchableOpacity
+              style={styles.guestBtn}
+              onPress={() => router.push("/register")}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.guestBtnText}>註冊保留資料</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.guestBtnGhost}
+              onPress={() => router.push("/login")}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.guestBtnGhostText}>登入現有帳號</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : null}
 
@@ -538,15 +548,22 @@ const styles = themedStyles((colors) =>
     },
     guestTitle: { fontSize: 13, fontWeight: "800", color: colors.text },
     guestText: { fontSize: 11.5, color: colors.sub, lineHeight: 17 },
+    guestActions: { flexDirection: "row", gap: 8, marginTop: 4 },
     guestBtn: {
-      alignSelf: "flex-start",
-      marginTop: 4,
       paddingVertical: 8,
       paddingHorizontal: 14,
       borderRadius: radius.md,
       backgroundColor: colors.primary,
     },
     guestBtnText: { color: "#fff", fontSize: 12, fontWeight: "700" },
+    guestBtnGhost: {
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    guestBtnGhostText: { color: colors.text, fontSize: 12, fontWeight: "700" },
     avatarSection: {
       alignItems: "center",
       paddingTop: 20,

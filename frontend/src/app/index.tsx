@@ -1,14 +1,25 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { Redirect } from "expo-router";
 import { useAuth } from "../auth";
 import { colors, useThemeRefresh } from "../theme";
 
+const DEMO = process.env.EXPO_PUBLIC_DEMO === "true";
+
 export default function Index() {
   useThemeRefresh();
-  const { loading, user } = useAuth();
+  const { loading, user, guestLogin } = useAuth();
+  const triedDemo = useRef(false);
 
-  if (loading) {
+  useEffect(() => {
+    if (!DEMO || loading || user || triedDemo.current) return;
+    triedDemo.current = true;
+    void guestLogin().catch(() => {
+      triedDemo.current = false;
+    });
+  }, [loading, user, guestLogin]);
+
+  if (loading || (DEMO && !user)) {
     return (
       <View
         style={{

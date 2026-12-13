@@ -18,7 +18,7 @@ from ..auth import (
     hash_password,
     verify_password,
 )
-from ..config import ALGORITHM, DEV_VERIFICATION_CODES, SECRET_KEY, UPLOAD_DIR
+from ..config import ALGORITHM, DEMO_MODE, DEV_VERIFICATION_CODES, SECRET_KEY, UPLOAD_DIR
 from ..database import get_db
 from ..models import User, VerificationCode
 from ..schemas import (
@@ -101,6 +101,20 @@ def anonymous_login(
     db.add(user)
     db.commit()
     db.refresh(user)
+    return TokenOut(access_token=create_access_token(user.id))
+
+
+@router.post("/demo", response_model=TokenOut)
+def demo_login(db: Session = Depends(get_db)):
+    """Demo 版專用：直接登入固定的 demo 帳號。
+
+    僅在 DEMO_MODE=true 時啟用；demo 資料由 backend/demo_seed.py 建立。
+    """
+    if not DEMO_MODE:
+        raise HTTPException(404, "Not found")
+    user = db.query(User).filter(User.username == "demo").first()
+    if not user or not user.is_active:
+        raise HTTPException(503, "Demo 資料尚未建立，請先執行 demo_seed.py")
     return TokenOut(access_token=create_access_token(user.id))
 
 

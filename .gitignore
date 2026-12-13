@@ -14,6 +14,10 @@ backend/data/shares/*
 !backend/data/uploads/.gitkeep
 !backend/data/cutouts/.gitkeep
 
+# Demo data (generated)
+backend/demo_data/
+frontend/dist-demo/
+
 # Node / Expo
 frontend/node_modules/
 frontend/.expo/
@@ -27,3 +31,7 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local secret (never commit)
+backend/.secret_key
+backend/data/*.db

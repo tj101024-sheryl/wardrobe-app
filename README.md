@@ -2,6 +2,16 @@
 
 個人穿搭與衣櫃管理網站。可貼商品網址抓圖、上傳截圖、一鍵摳圖，並規劃穿搭編輯器與社群分享。
 
+## 報告 Demo 版
+
+```bat
+demo.bat          :: 電腦版，http://localhost:8001
+demo-mobile.bat   :: 手機版，同一個 Wi-Fi，掃 QR 或輸入區網網址
+demo-stop.bat     :: 停止 Demo
+```
+
+使用獨立的 `backend/demo_data/` 與自動登入的 `demo` 帳號，不會動到正式資料。Demo 在背景執行，關掉命令視窗不會停。第一次啟動會自動建置 `frontend/dist-demo` 並灌入範例資料；要重置請執行 `demo.bat -Reset`。
+
 ## 技術棧
 
 | 層 | 技術 |

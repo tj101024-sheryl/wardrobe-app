@@ -1,64 +1,155 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Platform,
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { File, Paths } from "expo-file-system";
-import * as Sharing from "expo-sharing";
 import { Stack } from "expo-router";
-import { http } from "../../api";
+import { getToken } from "../../api";
 import { confirmAction } from "../../dialog";
 import {
   SettingsButton,
   SettingsNote,
   SettingsSection,
 } from "../../components/SettingsUI";
+import { getApiBase } from "../../types";
 import { themedStyles, useThemeRefresh } from "../../theme";
+
+type ImportCounts = {
+  added: {
+    items: number;
+    outfits: number;
+    recipes: number;
+    categories: number;
+    content_categories: number;
+    files: number;
+  };
+  skipped: { items: number; outfits: number; recipes: number; duplicates: number };
+  backup?: string | null;
+};
+
+function summaryText(counts: ImportCounts): string {
+  const { added, skipped } = counts;
+  const parts = [
+    `單品 ${added.items} 件`,
+    `穿搭／貼文 ${added.outfits} 筆`,
+    `妝容 ${added.recipes} 筆`,
+    `分類 ${added.categories + added.content_categories} 筆`,
+  ];
+  const skippedTotal =
+    skipped.items + skipped.outfits + skipped.recipes;
+  return `將新增：${parts.join("、")}${
+    skippedTotal ? `；略過重複 ${skippedTotal} 筆` : ""
+  }`;
+}
 
 export default function DataSettingsScreen() {
   useThemeRefresh();
   const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<ImportCounts | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   async function exportData() {
     setExporting(true);
     setError("");
     setNotice("");
     try {
-      const data = await http.get<Record<string, unknown>>(
-        "/api/users/me/export"
-      );
-      const json = JSON.stringify(data, null, 2);
-      if (Platform.OS === "web") {
-        const blob = new Blob([json], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url;
-        anchor.download = "ootd-box-export.json";
-        document.body.appendChild(anchor);
-        anchor.click();
-        anchor.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      } else {
-        const file = new File(Paths.cache, "ootd-box-export.json");
-        await file.write(json);
-        if (await Sharing.isAvailableAsync()) {
-          await Sharing.shareAsync(file.uri, {
-            mimeType: "application/json",
-            dialogTitle: "匯出 OOTD Box 資料",
-          });
-        }
+      const response = await fetch(`${getApiBase()}/api/data/export`, {
+        headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+      });
+      if (!response.ok) throw new Error("匯出失敗，請重新登入再試");
+      const blob = await response.blob();
+      if (Platform.OS !== "web") {
+        setNotice("已下載備份；手機版請用瀏覽器操作匯出");
+        return;
       }
-      setNotice("已匯出你的資料");
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `ootd-box-${new Date()
+        .toISOString()
+        .slice(0, 10)}.zip`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setNotice("已下載備份（含照片）");
     } catch (e: any) {
       setError(e.message || "匯出失敗");
     } finally {
       setExporting(false);
+    }
+  }
+
+  function pickImportFile() {
+    if (Platform.OS !== "web") {
+      setError("匯入目前只支援網頁版");
+      return;
+    }
+    setError("");
+    setNotice("");
+    setPreview(null);
+    setPendingFile(null);
+    inputRef.current?.click();
+  }
+
+  async function runPreview(file: File) {
+    setPendingFile(file);
+    setImporting(true);
+    setError("");
+    setNotice("");
+    try {
+      setPreview(await uploadImport(file, true));
+    } catch (e: any) {
+      setPreview(null);
+      setError(e.message || "無法讀取備份檔");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function uploadImport(file: File, dryRun: boolean): Promise<ImportCounts> {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    form.append("dry_run", dryRun ? "true" : "false");
+    const response = await fetch(`${getApiBase()}/api/data/import`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+      body: form,
+    });
+    if (!response.ok) {
+      let detail = "匯入失敗";
+      try {
+        const data = await response.json();
+        if (typeof data.detail === "string") detail = data.detail;
+      } catch {
+        // 忽略解析失敗
+      }
+      throw new Error(detail);
+    }
+    return (await response.json()) as ImportCounts;
+  }
+
+  async function confirmImport() {
+    if (!pendingFile) return;
+    setError("");
+    setNotice("");
+    try {
+      const result = await uploadImport(pendingFile, false);
+      const backup = result.backup ? `（已自動備份：${result.backup}）` : "";
+      setNotice(`匯入完成${backup}`);
+      setPreview(null);
+      setPendingFile(null);
+    } catch (e: any) {
+      setError(e.message || "匯入失敗");
     }
   }
 
@@ -84,33 +175,92 @@ export default function DataSettingsScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 44 }}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={{ paddingBottom: 44 }}
+    >
       <Stack.Screen options={{ title: "資料與儲存" }} />
 
       <View style={styles.hero}>
         <Text style={styles.heroTitle}>你的資料</Text>
         <Text style={styles.heroSub}>
-          匯出會包含個人資料、衣櫃、穿搭、靈感庫與偏好設定。
+          匯出會把衣櫃、穿搭、妝容、分類與照片打包成一個 zip 檔。
         </Text>
       </View>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
+      {Platform.OS === "web" ? (
+        <input
+          ref={inputRef as any}
+          type="file"
+          accept=".zip,application/zip"
+          style={{ display: "none" }}
+          onChange={(event: any) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void runPreview(file);
+          }}
+        />
+      ) : null}
+
       <SettingsSection title="匯出">
         <View style={styles.body}>
-          <Text style={styles.bodyTitle}>下載 JSON 備份</Text>
+          <Text style={styles.bodyTitle}>下載備份檔（zip）</Text>
           <Text style={styles.bodyText}>
-            適合備份或轉移到其他工具；照片不會一起打包。
+            包含你的單品、穿搭、妝容、分類、標籤與對應照片；不含密碼與其他帳號。
           </Text>
         </View>
       </SettingsSection>
 
       <SettingsButton
-        title="匯出我的資料"
+        title="匯出備份"
         onPress={() => void exportData()}
         loading={exporting}
       />
+
+      <SettingsSection title="匯入">
+        <View style={styles.body}>
+          <Text style={styles.bodyTitle}>從備份檔匯入</Text>
+          <Text style={styles.bodyText}>
+            只新增與更新資料，不會覆蓋帳號，也不會刪除資料。重複的項目會自動略過。
+          </Text>
+        </View>
+      </SettingsSection>
+
+      <SettingsButton
+        title="選擇備份檔"
+        onPress={pickImportFile}
+        loading={importing && !preview}
+        variant="ghost"
+      />
+
+      {preview ? (
+        <View style={styles.previewBox}>
+          <Text style={styles.previewTitle}>匯入預覽</Text>
+          <Text style={styles.previewText}>{summaryText(preview)}</Text>
+          <View style={styles.previewActions}>
+            <TouchableOpacity
+              style={styles.previewCancel}
+              onPress={() => {
+                setPreview(null);
+                setPendingFile(null);
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.previewCancelText}>取消</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.previewConfirm}
+              onPress={() => void confirmImport()}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.previewConfirmText}>開始匯入</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
 
       <SettingsSection title="本機儲存">
         <View style={styles.body}>
@@ -128,7 +278,8 @@ export default function DataSettingsScreen() {
       />
 
       <SettingsNote>
-        帳號資料不會因為清除快取而消失；永久刪除帳號需要管理員處理。
+        匯入前會自動備份資料庫；匯入只新增資料，不會刪除。若你在其他地方刪掉資料，
+        下次匯入舊備份時仍會再次出現，請使用最新的備份檔。
       </SettingsNote>
     </ScrollView>
   );
@@ -140,10 +291,48 @@ const styles = themedStyles((colors) =>
     hero: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 6 },
     heroTitle: { fontSize: 24, fontWeight: "800", color: colors.text },
     heroSub: { fontSize: 11, color: colors.sub, marginTop: 6, lineHeight: 17 },
-    error: { color: colors.danger, fontSize: 12, marginHorizontal: 20, marginTop: 10 },
-    notice: { color: "#3d6b3d", fontSize: 12, marginHorizontal: 20, marginTop: 10 },
+    error: {
+      color: colors.danger,
+      fontSize: 12,
+      marginHorizontal: 20,
+      marginTop: 10,
+    },
+    notice: {
+      color: "#3d6b3d",
+      fontSize: 12,
+      marginHorizontal: 20,
+      marginTop: 10,
+    },
     body: { padding: 16 },
     bodyTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
     bodyText: { fontSize: 10.5, color: colors.sub, marginTop: 4, lineHeight: 16 },
+    previewBox: {
+      marginHorizontal: 16,
+      marginTop: 4,
+      padding: 14,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.card,
+      gap: 8,
+    },
+    previewTitle: { fontSize: 13, fontWeight: "800", color: colors.text },
+    previewText: { fontSize: 11, color: colors.sub, lineHeight: 17 },
+    previewActions: { flexDirection: "row", gap: 8, marginTop: 4 },
+    previewCancel: {
+      paddingVertical: 9,
+      paddingHorizontal: 16,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    previewCancelText: { fontSize: 12, fontWeight: "700", color: colors.sub },
+    previewConfirm: {
+      paddingVertical: 9,
+      paddingHorizontal: 16,
+      borderRadius: 10,
+      backgroundColor: colors.primary,
+    },
+    previewConfirmText: { fontSize: 12, fontWeight: "700", color: "#fff" },
   })
 );

@@ -213,6 +213,22 @@ $env:REACT_NATIVE_PACKAGER_HOSTNAME = $chosen.IP
 $env:EXPO_PUBLIC_API_URL = "http://$($chosen.IP):8000"
 $env:EXPO_NO_TELEMETRY = "1"
 
+# config.py 要求 SECRET_KEY 必填。本機第一次啟動時自動產生一組並存檔，
+# 之後沿用同一組（換掉的話所有人都會被登出）。
+if (-not $env:SECRET_KEY) {
+  $keyFile = Join-Path $backend ".secret_key"
+  if (Test-Path $keyFile) {
+    $env:SECRET_KEY = (Get-Content $keyFile -Raw).Trim()
+  } else {
+    $bytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $key = ($bytes | ForEach-Object { $_.ToString("x2") }) -join ""
+    Set-Content -Path $keyFile -Value $key -Encoding ASCII
+    $env:SECRET_KEY = $key
+    Write-Host "已產生本機 SECRET_KEY 並存到 backend/.secret_key"
+  }
+}
+
 $logDir = Join-Path $root "logs"
 if (-not (Test-Path $logDir)) {
   New-Item -ItemType Directory -Path $logDir | Out-Null

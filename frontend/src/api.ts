@@ -68,7 +68,9 @@ export async function api<T>(
         // 忽略儲存失敗
       }
       if (typeof window !== "undefined" && window.location) {
-        window.location.href = "/login";
+        if (!window.location.pathname.startsWith("/login")) {
+          window.location.href = "/login";
+        }
       }
     }
     throw new ApiError(res.status, await parseError(res));

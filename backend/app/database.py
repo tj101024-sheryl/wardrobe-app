@@ -30,6 +30,29 @@ def init_db():
     _migrate()
 
 
+def log_db_snapshot():
+    """啟動時印出資料庫狀態，方便確認雲端資料有沒有被清空。"""
+    from .models import Item, User
+
+    exists = DB_PATH.exists()
+    size = DB_PATH.stat().st_size if exists else 0
+    users = -1
+    items = -1
+    db = SessionLocal()
+    try:
+        users = db.query(User).count()
+        items = db.query(Item).count()
+    except Exception as exc:  # 讀不到就只回報錯誤，不讓啟動失敗
+        print(f"[startup] DB 讀取失敗：{exc}", flush=True)
+    finally:
+        db.close()
+    print(
+        f"[startup] DB={DB_PATH} exists={exists} size={size}B "
+        f"users={users} items={items}",
+        flush=True,
+    )
+
+
 def _backup_before_new_tables():
     """新增妝容資料表前先備份，避免既有資料受影響。"""
     import shutil
