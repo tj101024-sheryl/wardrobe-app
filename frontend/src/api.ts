@@ -1,4 +1,5 @@
 import { getApiBase } from "./types";
+import { STATIC_DEMO, staticApi } from "./staticDemo";
 
 let token: string | null = null;
 
@@ -39,6 +40,9 @@ export async function api<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
+  // 純靜態示範版：完全不連後端，改走瀏覽器本地的資料層。
+  if (STATIC_DEMO) return staticApi<T>(path, options);
+
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };

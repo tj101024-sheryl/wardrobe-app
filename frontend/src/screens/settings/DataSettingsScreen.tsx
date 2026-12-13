@@ -17,6 +17,7 @@ import {
   SettingsSection,
 } from "../../components/SettingsUI";
 import { getApiBase } from "../../types";
+import { STATIC_DEMO, resetStaticDemo } from "../../staticDemo";
 import { themedStyles, useThemeRefresh } from "../../theme";
 
 type ImportCounts = {
@@ -194,13 +195,46 @@ export default function DataSettingsScreen() {
       <View style={styles.hero}>
         <Text style={styles.heroTitle}>你的資料</Text>
         <Text style={styles.heroSub}>
-          匯出會把衣櫃、穿搭、妝容、分類與照片打包成一個 zip 檔。
+          {STATIC_DEMO
+            ? "示範版：所有更動只存在這台裝置的瀏覽器，重新整理會保留，換裝置不會同步。"
+            : "匯出會把衣櫃、穿搭、妝容、分類與照片打包成一個 zip 檔。"}
         </Text>
       </View>
+
+      {STATIC_DEMO ? (
+        <>
+          <SettingsSection title="示範版">
+            <View style={styles.body}>
+              <Text style={styles.bodyTitle}>重設示範資料</Text>
+              <Text style={styles.bodyText}>
+                把你改過的內容還原成內建的示範資料。這個動作不會影響任何人。
+              </Text>
+            </View>
+          </SettingsSection>
+          <SettingsButton
+            title="重設示範資料"
+            onPress={() => {
+              void (async () => {
+                const ok = await confirmAction(
+                  "重設示範資料",
+                  "會清掉你在示範版做的修改，確定嗎？",
+                  "重設"
+                );
+                if (!ok) return;
+                await resetStaticDemo();
+                if (typeof window !== "undefined") window.location.reload();
+              })();
+            }}
+            variant="ghost"
+          />
+        </>
+      ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
+      {STATIC_DEMO ? null : (
+        <>
       {Platform.OS === "web" ? (
         <input
           ref={inputRef as any}
@@ -271,12 +305,16 @@ export default function DataSettingsScreen() {
           </View>
         </View>
       ) : null}
+        </>
+      )}
 
       <SettingsSection title="本機儲存">
         <View style={styles.body}>
           <Text style={styles.bodyTitle}>離線快取</Text>
           <Text style={styles.bodyText}>
-            清除後下次開啟頁面會重新向伺服器載入。
+            {STATIC_DEMO
+              ? "清除後會重新載入示範資料，你做的修改不會保留。"
+              : "清除後下次開啟頁面會重新向伺服器載入。"}
           </Text>
         </View>
       </SettingsSection>
@@ -288,8 +326,9 @@ export default function DataSettingsScreen() {
       />
 
       <SettingsNote>
-        匯入前會自動備份資料庫；匯入只新增資料，不會刪除。若你在其他地方刪掉資料，
-        下次匯入舊備份時仍會再次出現，請使用最新的備份檔。
+        {STATIC_DEMO
+          ? "這是純靜態示範版：資料只存在這台裝置的瀏覽器，清除瀏覽資料或用無痕視窗就會回到預設示範資料。"
+          : "匯入前會自動備份資料庫；匯入只新增資料，不會刪除。若你在其他地方刪掉資料，下次匯入舊備份時仍會再次出現，請使用最新的備份檔。"}
       </SettingsNote>
     </ScrollView>
   );

@@ -111,6 +111,9 @@ npx expo start --host lan --port 8081
 一般 Ubuntu 主機（Oracle Cloud 免費方案、DuckDNS + Caddy）請看
 [`DEPLOY_UBUNTU.md`](DEPLOY_UBUNTU.md)。
 
+只有靜態示範版（Cloudflare Pages，不需要後端）請看
+[`DEPLOY_PAGES.md`](DEPLOY_PAGES.md)。
+
 Docker 單一容器（Render／Railway）請看 `DEPLOY.md`。同一個容器同時提供 Expo web、`/api` 與 `/files`，
 SQLite 與照片放在持久化磁碟（`/data`）。
 
