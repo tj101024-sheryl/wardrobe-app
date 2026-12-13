@@ -1,0 +1,20 @@
+[Unit]
+Description=OOTD Box (FastAPI + Expo web)
+After=network.target
+
+[Service]
+Type=simple
+User=ootd
+Group=ootd
+WorkingDirectory=/opt/ootd-box/backend
+EnvironmentFile=/etc/ootd-box.env
+ExecStart=/opt/ootd-box/venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers
+Restart=always
+RestartSec=3
+
+# 只綁 127.0.0.1，對外一律由 Caddy / Cloudflare Tunnel 進來。
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

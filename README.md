@@ -108,8 +108,11 @@ npx expo start --host lan --port 8081
 
 ## 部署
 
-完整說明見 `DEPLOY.md`。同一個 Docker 容器同時提供 Expo web、`/api` 與 `/files`，
-SQLite 與照片放在持久化磁碟（`/data`），Render 與 Railway 設定檔已附在專案根目錄。
+一般 Ubuntu 主機（Oracle Cloud 免費方案、DuckDNS + Caddy）請看
+[`DEPLOY_UBUNTU.md`](DEPLOY_UBUNTU.md)。
+
+Docker 單一容器（Render／Railway）請看 `DEPLOY.md`。同一個容器同時提供 Expo web、`/api` 與 `/files`，
+SQLite 與照片放在持久化磁碟（`/data`）。
 
 本機 production 預覽：
 

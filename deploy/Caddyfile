@@ -1,0 +1,19 @@
+# /etc/caddy/Caddyfile
+#
+# 把 ootdbox 換成你在 DuckDNS 申請的名稱。
+# Caddy 會自動向 Let's Encrypt 申請憑證（需要 80 與 443 對外開放，
+# 且 DuckDNS 的 A 記錄已指向這台主機的公開 IP）。
+
+ootdbox.duckdns.org {
+	encode zstd gzip
+
+	# 上傳大檔（影片）時放寬限制
+	request_body {
+		max_size 1GB
+	}
+
+	reverse_proxy 127.0.0.1:8000 {
+		# 讓後端看得到真實 IP（限流用）
+		header_up X-Real-IP {remote_host}
+	}
+}

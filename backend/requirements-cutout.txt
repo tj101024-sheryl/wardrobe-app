@@ -1,0 +1,8 @@
+# 選配：一鍵去背（/api/cutout）。
+# 沒安裝也可以正常使用，只是去背會回「尚未安裝摳圖引擎」。
+#
+# 記憶體需求：u2net 模型推論約需 1.5GB RAM。
+# 1GB 的免費主機（AMD Micro）請不要安裝；A1（ARM，24GB）可以。
+#
+# 安裝：pip install -r requirements-cutout.txt
+rembg[cpu]>=2.0

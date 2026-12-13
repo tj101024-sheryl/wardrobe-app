@@ -16,7 +16,12 @@ FONT_CANDIDATES = [
     "C:/Windows/Fonts/msyh.ttc",
     "C:/Windows/Fonts/kaiu.ttf",
     "/System/Library/Fonts/PingFang.ttc",
+    # Ubuntu / Debian（apt install fonts-noto-cjk / fonts-wqy-zenhei）
     "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
 ]
 
 BG = (250, 249, 247)

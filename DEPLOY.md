@@ -1,5 +1,8 @@
 # 部署（單一服務 + 持久化磁碟）
 
+> **Oracle Cloud / 一般 Ubuntu 主機**：請看 [`DEPLOY_UBUNTU.md`](DEPLOY_UBUNTU.md)
+> （systemd + Caddy + DuckDNS，不需要 Docker）。
+
 這個專案用一個 Docker 容器同時提供：
 
 - Expo web 靜態網站
