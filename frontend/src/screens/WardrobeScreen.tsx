@@ -90,6 +90,9 @@ export default function WardrobeScreen() {
     setEfficacyFilter("");
     setBrandFilter("");
     setManage(false);
+    // 舊大分類的物品不要留在畫面上，等新分類的資料回來。
+    setItems([]);
+    setLoading(true);
   }
 
   function chooseRoot(id: number | null) {
@@ -307,7 +310,10 @@ export default function WardrobeScreen() {
           styles.header,
           isDesktop && styles.headerDesktop,
           !isDesktop && {
-            paddingTop: Math.max(insets.top, 32) + 22,
+            paddingTop:
+              Platform.OS === "web"
+                ? Math.max(insets.top, 12) + 10
+                : Math.max(insets.top, 32) + 22,
           },
         ]}
       >

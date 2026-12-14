@@ -46,7 +46,8 @@ export async function api<T>(
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const sentToken = token;
+  if (sentToken) headers.Authorization = `Bearer ${sentToken}`;
   if (options.body && !(options.body instanceof FormData)) {
     headers["Content-Type"] = headers["Content-Type"] || "application/json";
   }
@@ -61,7 +62,15 @@ export async function api<T>(
   if (!res.ok) {
     // 登入狀態失效（換金鑰、token 過期）→ 清掉本機 token 並回登入頁，
     // 不要讓畫面一直顯示 401 錯誤。登入/註冊端點本身不回跳。
-    if (res.status === 401 && token && !path.startsWith("/api/auth/")) {
+    // 只處理「送出的就是目前這個 token」的請求：重新整理頁面時，
+    // 有些請求會在 token 還原前先送出（不帶 Authorization）而拿到 401，
+    // 若那時已經還原了新 token，不能因為這種舊回應把登入狀態清掉。
+    if (
+      res.status === 401 &&
+      sentToken &&
+      sentToken === token &&
+      !path.startsWith("/api/auth/")
+    ) {
       setToken(null);
       try {
         const AsyncStorage = (

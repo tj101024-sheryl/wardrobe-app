@@ -2,15 +2,23 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { http } from "./api";
 import { CATEGORY_LABEL, ServerCategory } from "./types";
 
+const EMPTY_CATS: ServerCategory[] = [];
+
 export function useCategories(itemType: string) {
-  const [cats, setCats] = useState<ServerCategory[]>([]);
+  // 依 item_type 分開存，切換大分類時不會拿上一種的分類來顯示。
+  const [byType, setByType] = useState<Record<string, ServerCategory[]>>({});
 
   const reload = useCallback(() => {
     return http
       .get<ServerCategory[]>(
         `/api/categories?item_type=${encodeURIComponent(itemType)}`
       )
-      .then((rows) => setCats(rows))
+      .then((rows) =>
+        setByType((prev) => ({
+          ...prev,
+          [itemType]: rows,
+        }))
+      )
       .catch(() => {
         // 後端暫時不可用時維持現有清單
       });
@@ -19,6 +27,13 @@ export function useCategories(itemType: string) {
   useEffect(() => {
     reload();
   }, [reload]);
+
+  const cats = byType[itemType] ?? EMPTY_CATS;
+  const setCats = useCallback(
+    (value: ServerCategory[]) =>
+      setByType((prev) => ({ ...prev, [itemType]: value })),
+    [itemType]
+  );
 
   return { cats, setCats, reload };
 }

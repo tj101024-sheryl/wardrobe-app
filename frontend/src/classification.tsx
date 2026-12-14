@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import { http } from "./api";
+import { useAuth } from "./auth";
 import {
   ContentCategory,
   Outfit,
@@ -315,6 +316,7 @@ export function ClassificationProvider({
 }: {
   children: React.ReactNode;
 }) {
+  const { user } = useAuth();
   const [categories, setCategories] = useState<ContentCategory[]>([]);
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [filter, setFilter] = useState<Selection>(EMPTY_SELECTION);
@@ -339,10 +341,12 @@ export function ClassificationProvider({
   }, []);
 
   useEffect(() => {
+    // 等登入狀態還原（token 設定好）後再抓，避免重新整理時先送出不帶 token 的 401。
+    if (!user) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void reloadCategories();
     void reloadPreferences();
-  }, [reloadCategories, reloadPreferences]);
+  }, [user, reloadCategories, reloadPreferences]);
 
   const setFilterValue = useCallback(
     (group: GroupKey, key: string, multi = false) => {
