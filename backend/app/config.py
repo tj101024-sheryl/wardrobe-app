@@ -62,6 +62,20 @@ AI_DETECT_VIDEO_FRAMES = int(os.getenv("AI_DETECT_VIDEO_FRAMES", "6"))
 # 測試／展示用：DEMO_MODE=true 時，/api/auth/demo 會直接登入固定的 demo 帳號
 DEMO_MODE = os.getenv("DEMO_MODE", "false").strip().lower() in {"1", "true", "yes", "on"}
 
+# 訪客模式（POST /api/auth/anonymous）
+# 同時存在的訪客帳號上限（超過回 503）
+GUEST_MAX_ACTIVE = int(os.getenv("GUEST_MAX_ACTIVE", "200"))
+# 訪客帳號保留時數（超過就自動刪除帳號、資料與圖片）
+GUEST_TTL_HOURS = float(os.getenv("GUEST_TTL_HOURS", "24"))
+# 訪客 token 有效期（天）
+GUEST_TOKEN_DAYS = int(os.getenv("GUEST_TOKEN_DAYS", "3"))
+# 每位訪客最多幾件單品（圖片）
+GUEST_MAX_ITEMS = int(os.getenv("GUEST_MAX_ITEMS", "20"))
+# 訪客單張圖片大小上限（bytes）
+GUEST_MAX_IMAGE_BYTES = int(
+    os.getenv("GUEST_MAX_IMAGE_BYTES", str(5 * 1024 * 1024))
+)
+
 _default_origins = [
     "http://localhost:8190",
     "http://127.0.0.1:8190",

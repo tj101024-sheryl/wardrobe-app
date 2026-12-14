@@ -20,6 +20,8 @@ def export_data(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if user.is_guest:
+        raise HTTPException(403, "訪客模式不支援匯出，請註冊帳號")
     blob = data_transfer.export_zip(db, user)
     filename = f"ootd-box-{datetime.now():%Y%m%d-%H%M}.zip"
     return Response(
@@ -38,6 +40,8 @@ def import_data(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if user.is_guest:
+        raise HTTPException(403, "訪客模式不支援匯入，請註冊帳號")
     blob = file.file.read()
     if len(blob) > MAX_IMPORT_BYTES:
         raise HTTPException(413, "備份檔太大了（上限 500MB）")

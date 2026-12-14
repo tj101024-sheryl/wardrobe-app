@@ -18,6 +18,7 @@ import {
 } from "../../components/SettingsUI";
 import { getApiBase } from "../../types";
 import { STATIC_DEMO, resetStaticDemo } from "../../staticDemo";
+import { useAuth } from "../../auth";
 import { themedStyles, useThemeRefresh } from "../../theme";
 
 type ImportCounts = {
@@ -60,6 +61,8 @@ function summaryText(counts: ImportCounts): string {
 
 export default function DataSettingsScreen() {
   useThemeRefresh();
+  const { user } = useAuth();
+  const isGuest = !!user?.is_guest;
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState("");
@@ -233,7 +236,7 @@ export default function DataSettingsScreen() {
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
-      {STATIC_DEMO ? null : (
+      {STATIC_DEMO || isGuest ? null : (
         <>
       {Platform.OS === "web" ? (
         <input
@@ -328,7 +331,9 @@ export default function DataSettingsScreen() {
       <SettingsNote>
         {STATIC_DEMO
           ? "這是純靜態示範版：資料只存在這台裝置的瀏覽器，清除瀏覽資料或用無痕視窗就會回到預設示範資料。"
-          : "匯入前會自動備份資料庫；匯入只新增資料，不會刪除。若你在其他地方刪掉資料，下次匯入舊備份時仍會再次出現，請使用最新的備份檔。"}
+          : isGuest
+            ? "訪客模式不開放匯出與匯入；到「帳號與安全」或上方橫幅註冊帳號即可保留目前的資料。"
+            : "匯入前會自動備份資料庫；匯入只新增資料，不會刪除。若你在其他地方刪掉資料，下次匯入舊備份時仍會再次出現，請使用最新的備份檔。"}
       </SettingsNote>
     </ScrollView>
   );

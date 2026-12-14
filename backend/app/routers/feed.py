@@ -78,6 +78,14 @@ def get_feed(
         .filter(Outfit.kind == "post", Outfit.is_hidden.is_(False))
     )
 
+    # 訪客的貼文不出現在其他人的動態裡（自己的還是看得到）。
+    query = query.filter(
+        or_(
+            Outfit.user_id == user.id,
+            Outfit.owner.has(User.is_guest.is_(False)),
+        )
+    )
+
     if scope == "following":
         following_ids = [
             row.following_id

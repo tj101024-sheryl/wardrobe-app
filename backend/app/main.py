@@ -42,6 +42,11 @@ app.add_middleware(
 def on_startup():
     init_db()
     log_db_snapshot()
+    # 訪客清理：啟動時跑一次，之後每小時跑一次
+    from .services import guest
+
+    guest.run_cleanup()
+    guest.start_cleanup_thread(interval_seconds=3600)
     ai_detect.warmup_async()
 
 

@@ -228,6 +228,8 @@ def user_calendar(
         raise HTTPException(404, "找不到使用者")
     if not target.is_active and target.id != viewer.id:
         raise HTTPException(404, "找不到使用者")
+    if target.is_guest and target.id != viewer.id:
+        raise HTTPException(404, "找不到使用者")
     owner = target.id == viewer.id
     start = date(year, month, 1)
     end = date(year, month, monthrange(year, month)[1])
@@ -345,6 +347,8 @@ def user_records(
         raise HTTPException(404, "找不到使用者")
     if not target.is_active and target.id != viewer.id:
         raise HTTPException(404, "找不到使用者")
+    if target.is_guest and target.id != viewer.id:
+        raise HTTPException(404, "找不到使用者")
     rows = (
         db.query(Outfit)
         .options(
@@ -387,6 +391,8 @@ def get_user_profile(
     if not target:
         raise HTTPException(404, "找不到使用者")
     if not target.is_active and target.id != viewer.id:
+        raise HTTPException(404, "找不到使用者")
+    if target.is_guest and target.id != viewer.id:
         raise HTTPException(404, "找不到使用者")
 
     rows = (

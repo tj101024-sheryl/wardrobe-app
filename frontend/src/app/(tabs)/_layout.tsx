@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Platform,
   StyleSheet,
+  Text,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -56,7 +57,21 @@ export default function TabsLayout() {
   if (!user) return <Redirect href="/login" />;
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {user.is_guest ? (
+        <View style={tabStyles.guestBanner}>
+          <Text style={tabStyles.guestBannerText}>
+            訪客模式：資料約 24 小時後自動清除，不會永久保存
+          </Text>
+          <TouchableOpacity
+            style={tabStyles.guestBannerBtn}
+            onPress={() => router.push("/register")}
+            activeOpacity={0.85}
+          >
+            <Text style={tabStyles.guestBannerBtnText}>註冊保留資料</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
       <Tabs
       screenOptions={{
         headerShown: false,
@@ -143,11 +158,35 @@ export default function TabsLayout() {
       />
     </Tabs>
       <AddSheet visible={addOpen} onClose={() => setAddOpen(false)} />
-    </>
+    </View>
   );
 }
 
 const tabStyles = themedStyles((colors) => StyleSheet.create({
+  guestBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: colors.chip,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.divider,
+  },
+  guestBannerText: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.text,
+  },
+  guestBannerBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: colors.primary,
+  },
+  guestBannerBtnText: { color: "#fff", fontSize: 11, fontWeight: "800" },
   guard: {
     flex: 1,
     alignItems: "center",

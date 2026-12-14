@@ -1484,6 +1484,8 @@ def share_image(
 ):
     if format not in ("story", "feed", "fb"):
         raise HTTPException(400, "不支援的分享尺寸")
+    if user.is_guest:
+        raise HTTPException(403, "訪客模式不支援產生分享圖，請註冊帳號")
     outfit = _visible(db, user, outfit_id)
     try:
         path = generate_share_image(
@@ -1506,6 +1508,8 @@ def get_share_text(
     db: Session = Depends(get_db),
 ):
     outfit = _visible(db, user, outfit_id)
+    if user.is_guest:
+        raise HTTPException(403, "訪客模式不支援分享連結，請註冊帳號")
     return {"text": share_text(outfit)}
 
 

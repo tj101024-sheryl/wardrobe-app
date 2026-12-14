@@ -18,6 +18,7 @@ from ..auth import (
     hash_password,
     verify_password,
 )
+from .. import config
 from ..config import ALGORITHM, DEMO_MODE, DEV_VERIFICATION_CODES, SECRET_KEY, UPLOAD_DIR
 from ..database import get_db
 from ..models import User, VerificationCode
@@ -97,6 +98,30 @@ def _verification_hash(user_id: int, channel: str, code: str) -> str:
     return hmac.new(
         SECRET_KEY.encode("utf-8"), message, hashlib.sha256
     ).hexdigest()
+
+
+@router.post("/anonymous", response_model=TokenOut)
+def anonymous_login(db: Session = Depends(get_db)):
+    """以訪客身分試用：每次都建立全新的獨立帳號，絕不登入既有帳號。"""
+    active = db.query(User).filter(User.is_guest.is_(True)).count()
+    if active >= config.GUEST_MAX_ACTIVE:
+        raise HTTPException(503, "目前試用人數已滿，請稍後再試")
+
+    suffix = secrets.token_hex(4)
+    user = User(
+        email=f"guest_{suffix}@guest.local",
+        username=f"guest_{suffix}",
+        display_name="訪客",
+        password_hash=hash_password(secrets.token_urlsafe(24)),
+        is_guest=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    minutes = config.GUEST_TOKEN_DAYS * 24 * 60
+    return TokenOut(
+        access_token=create_access_token(user.id, expire_minutes=minutes)
+    )
 
 
 @router.post("/demo", response_model=TokenOut)

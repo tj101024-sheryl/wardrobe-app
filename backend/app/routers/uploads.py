@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from ..auth import get_current_user
+from .. import config
 from ..config import UPLOAD_DIR
 from ..models import User
 from ..services import ai_detect
@@ -23,6 +24,8 @@ async def upload_video(
     file: UploadFile = File(...),
     user: User = Depends(get_current_user),
 ):
+    if user.is_guest:
+        raise HTTPException(403, "訪客模式不支援上傳影片，請註冊帳號")
     ext = Path(file.filename or "video.mp4").suffix.lower()
     if ext not in ALLOWED_VIDEO_EXT:
         raise HTTPException(400, "影片格式只支援 MP4、MOV、M4V、WEBM")
@@ -69,6 +72,8 @@ async def check_image(
     data = await file.read()
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "圖片太大了，請選 15MB 以內的照片")
+    if user.is_guest and len(data) > config.GUEST_MAX_IMAGE_BYTES:
+        raise HTTPException(413, "訪客模式單張圖片上限 5MB，請註冊帳號")
     check = await run_in_threadpool(ai_detect.check_image, data)
     return {"ai_check": check.as_dict()}
 
@@ -84,6 +89,8 @@ async def upload_image(
     data = await file.read()
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "圖片太大了，請選 15MB 以內的照片")
+    if user.is_guest and len(data) > config.GUEST_MAX_IMAGE_BYTES:
+        raise HTTPException(413, "訪客模式單張圖片上限 5MB，請註冊帳號")
 
     check = await run_in_threadpool(ai_detect.check_image, data)
     if ai_detect.should_block(check):

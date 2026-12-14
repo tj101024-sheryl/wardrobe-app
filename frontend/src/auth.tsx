@@ -76,10 +76,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function guestLogin() {
-    // 只給 DEMO 版（:8001）使用；正式版已不開放訪客入口。
-    if (!DEMO) throw new Error("訪客登入已停用，請註冊或登入");
+    // DEMO 版（:8001）走 demo 帳號；正式版每次建立全新的訪客帳號。
     const res = await http.post<{ access_token: string }>(
-      "/api/auth/demo",
+      DEMO ? "/api/auth/demo" : "/api/auth/anonymous",
       {}
     );
     await saveSession(res.access_token);

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ..auth import get_current_user
+from .. import config
 from ..color_utils import family_from_text
 from ..config import UPLOAD_DIR
 from ..database import get_db
@@ -489,6 +490,14 @@ def save_scraped_image(
     from pathlib import Path
 
     from .items import item_to_out
+
+    if user.is_guest:
+        count = db.query(Item).filter(Item.user_id == user.id).count()
+        if count >= config.GUEST_MAX_ITEMS:
+            raise HTTPException(
+                403,
+                f"訪客模式最多 {config.GUEST_MAX_ITEMS} 件單品，請註冊帳號保留資料",
+            )
 
     try:
         result = safe_fetch(
