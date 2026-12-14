@@ -12,8 +12,10 @@ import {View,
 import { router } from "expo-router";
 import { http } from "../api";
 import { chooseAction } from "../dialog";
-import { ITEM_TYPES, BRAND_SUGGESTIONS, ScrapeResult, joinEfficacy } from "../types";
+import { ITEM_TYPES, ScrapeResult, joinEfficacy, SEASONS, OCCASIONS, WEATHERS, STYLES } from "../types";
 import { CategoryPicker, EfficacyPicker } from "../components/CategoryPickers";
+import { BrandPicker, ColorPicker } from "../components/ItemOptionPickers";
+import { ChevronDown, ChevronUp } from "lucide-react-native";
 import { colors, radius, shadow, type , themedStyles, useThemeRefresh} from "../theme";
 
 export default function ScrapeScreen() {
@@ -28,6 +30,13 @@ export default function ScrapeScreen() {
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [color, setColor] = useState("");
+  const [colorFamily, setColorFamily] = useState("");
+  const [colorHex, setColorHex] = useState("");
+  const [season, setSeason] = useState("");
+  const [occasion, setOccasion] = useState("");
+  const [weather, setWeather] = useState("");
+  const [style, setStyle] = useState("");
+  const [showMore, setShowMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -37,6 +46,10 @@ export default function ScrapeScreen() {
     setItemType(key);
     setCategory("");
     setEfficacy([]);
+    setSeason("");
+    setOccasion("");
+    setWeather("");
+    setStyle("");
   }
 
   async function scrape() {
@@ -118,6 +131,12 @@ export default function ScrapeScreen() {
           item_type: itemType,
           category,
           color: color.trim(),
+          color_family: colorFamily,
+          color_hex: colorHex,
+          season,
+          occasion,
+          weather,
+          style,
           brand: brand.trim(),
           efficacy: joinEfficacy(efficacy),
           source_page: result.url,
@@ -287,7 +306,7 @@ export default function ScrapeScreen() {
           </View>
 
           <View style={styles.classCard}>
-            <Text style={styles.fieldLabel}>存入的大分類</Text>
+            <Text style={styles.fieldLabel}>種類</Text>
             <View style={styles.chipRow}>
               {ITEM_TYPES.map((t) => (
                 <TouchableOpacity
@@ -330,50 +349,135 @@ export default function ScrapeScreen() {
               placeholderTextColor={colors.faint}
             />
             <Text style={styles.fieldLabel}>品牌（選填）</Text>
-            <TextInput
-              style={styles.fieldInput}
-              value={brand}
-              onChangeText={setBrand}
-              placeholder="例如：UNIQLO"
-              placeholderTextColor={colors.faint}
-              autoCapitalize="characters"
-            />
-            <View style={styles.brandChips}>
-              {BRAND_SUGGESTIONS.map((suggestion) => {
-                const active =
-                  brand.trim().toUpperCase() === suggestion;
-                return (
-                  <TouchableOpacity
-                    key={suggestion}
-                    style={[
-                      styles.brandChip,
-                      active && styles.brandChipActive,
-                    ]}
-                    onPress={() =>
-                      setBrand(active ? "" : suggestion)
-                    }
-                    activeOpacity={0.8}
-                  >
-                    <Text
-                      style={[
-                        styles.brandChipText,
-                        active && styles.brandChipTextActive,
-                      ]}
-                    >
-                      {suggestion}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-            <Text style={styles.fieldLabel}>顏色（選填）</Text>
-            <TextInput
-              style={styles.fieldInput}
+            <BrandPicker value={brand} onChange={setBrand} showInput={false} />
+            <ColorPicker
               value={color}
-              onChangeText={setColor}
-              placeholder="例如：白、黑、米"
-              placeholderTextColor={colors.faint}
+              family={colorFamily}
+              onChange={(label, key, hex) => {
+                setColor(label);
+                setColorFamily(key);
+                setColorHex(hex);
+              }}
             />
+
+            <TouchableOpacity
+              style={styles.moreToggle}
+              onPress={() => setShowMore((value) => !value)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.moreToggleText}>更多資訊</Text>
+              {showMore ? (
+                <ChevronUp size={16} color={colors.sub} />
+              ) : (
+                <ChevronDown size={16} color={colors.sub} />
+              )}
+            </TouchableOpacity>
+
+            {showMore ? (
+              <View>
+                <Text style={styles.fieldLabel}>季節</Text>
+                <View style={styles.chipRow}>
+                  {SEASONS.map((option) => (
+                    <TouchableOpacity
+                      key={option}
+                      style={[
+                        styles.chip,
+                        season === option && styles.chipActive,
+                      ]}
+                      onPress={() =>
+                        setSeason(season === option ? "" : option)
+                      }
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          season === option && styles.chipTextActive,
+                        ]}
+                      >
+                        {option}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <Text style={styles.fieldLabel}>場合</Text>
+                <View style={styles.chipRow}>
+                  {OCCASIONS.map((option) => (
+                    <TouchableOpacity
+                      key={option}
+                      style={[
+                        styles.chip,
+                        occasion === option && styles.chipActive,
+                      ]}
+                      onPress={() =>
+                        setOccasion(occasion === option ? "" : option)
+                      }
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          occasion === option && styles.chipTextActive,
+                        ]}
+                      >
+                        {option}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <Text style={styles.fieldLabel}>天氣</Text>
+                <View style={styles.chipRow}>
+                  {WEATHERS.map((option) => (
+                    <TouchableOpacity
+                      key={option}
+                      style={[
+                        styles.chip,
+                        weather === option && styles.chipActive,
+                      ]}
+                      onPress={() =>
+                        setWeather(weather === option ? "" : option)
+                      }
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          weather === option && styles.chipTextActive,
+                        ]}
+                      >
+                        {option}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <Text style={styles.fieldLabel}>風格</Text>
+                <View style={styles.chipRow}>
+                  {STYLES.map((option) => (
+                    <TouchableOpacity
+                      key={option}
+                      style={[
+                        styles.chip,
+                        style === option && styles.chipActive,
+                      ]}
+                      onPress={() => setStyle(style === option ? "" : option)}
+                      activeOpacity={0.8}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          style === option && styles.chipTextActive,
+                        ]}
+                      >
+                        {option}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            ) : null}
             <Text style={styles.multiHint}>
               一次存多張時會套用相同名稱與顏色，之後可在單品頁修改。
             </Text>
@@ -605,6 +709,16 @@ const styles = themedStyles((colors) => StyleSheet.create({
     marginTop: 8,
     lineHeight: 14,
   },
+  moreToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 18,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  moreToggleText: { fontSize: 13, fontWeight: "800", color: colors.text },
   brandChips: {
     flexDirection: "row",
     flexWrap: "wrap",
