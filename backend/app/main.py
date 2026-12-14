@@ -82,8 +82,16 @@ def serve_frontend(full_path: str):
         candidate = (FRONTEND_DIST / full_path).resolve()
         if candidate == FRONTEND_DIST or FRONTEND_DIST in candidate.parents:
             if candidate.is_file():
-                return FileResponse(candidate)
-        return FileResponse(index)
+                # 有 hash 的靜態檔可以長快取；index.html 一律不快取，
+                # 免得更新後瀏覽器還拿舊的 JS。
+                if full_path.startswith("_expo/static/"):
+                    headers = {
+                        "Cache-Control": "public, max-age=31536000, immutable"
+                    }
+                else:
+                    headers = {"Cache-Control": "no-cache"}
+                return FileResponse(candidate, headers=headers)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
     raise HTTPException(
         404,
         "前端尚未建置。請執行 cd frontend && npx expo export --platform web",
