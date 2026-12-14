@@ -11,6 +11,7 @@ import {
   ScrollView,
 } from "react-native";
 import { useAuth } from "../auth";
+import { router } from "expo-router";
 import { colors, radius, shadow, type } from "../theme";
 
 function Field({
@@ -53,6 +54,9 @@ export default function LoginScreen({ onSwitch }: { onSwitch: () => void }) {
     setBusy(true);
     try {
       await guestLogin();
+      // 登入頁對訪客不會自動 Redirect（訪客仍可回登入頁切換正式帳號），
+      // 所以從這顆按鈕建立訪客後要自己進到衣櫃。
+      router.replace("/(tabs)");
     } catch (e: any) {
       setError(e.message || "無法建立訪客帳號");
     } finally {
