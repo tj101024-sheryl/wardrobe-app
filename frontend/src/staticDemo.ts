@@ -7,7 +7,7 @@
 
 export const STATIC_DEMO = process.env.EXPO_PUBLIC_STATIC_DEMO === "true";
 
-const STORAGE_KEY = "ootd-static-demo-v1";
+const STORAGE_KEY = "ootd-static-demo-v2";
 
 // 用 any 降低型別推論深度（這份檔案有大量 JSON 形狀，深推論會讓 tsc 爆堆疊）
 type Store = any;

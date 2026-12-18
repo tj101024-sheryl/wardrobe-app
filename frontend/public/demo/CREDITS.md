@@ -26,3 +26,4 @@
 | demo_insp_1.png | 秋冬米色系穿搭（靈感） | https://www.pexels.com/photo/14577586/ |
 | demo_insp_2.png | 簡約首飾靈感（靈感） | https://www.pexels.com/photo/29502923/ |
 | demo_insp_3.png | 小包推薦（靈感） | https://www.pexels.com/photo/22432989/ |
+| demo_outfit_1.png ~ demo_outfit_12.png | 12 天穿搭紀錄的照片（由上方各單品照片拼貼而成） | 同上 |
