@@ -46,7 +46,16 @@ async function ensureStore(): Promise<Store> {
     if (typeof localStorage !== "undefined") {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        store = JSON.parse(raw) as Store;
+        const parsed = JSON.parse(raw) as Store;
+        // 舊版示範資料的靈感封面指向後端 API；靜態版改成本地圖檔。
+        for (const item of parsed.inspiration ?? []) {
+          const match =
+            typeof item.cover_url === "string"
+              ? /^\/api\/inspiration\/(\d+)\/cover/.exec(item.cover_url)
+              : null;
+          if (match) item.cover_url = `/demo/demo_insp_${match[1]}.png`;
+        }
+        store = parsed;
         return store;
       }
     }
@@ -133,6 +142,22 @@ export async function staticApi<T>(
   // --- 認證
   if (route === "/api/auth/me" && method === "GET") {
     return store.me as T;
+  }
+  if (route === "/api/auth/me/avatar" && method === "POST") {
+    const form = init.body as FormData;
+    const file = form?.get?.("file");
+    if (!(file instanceof File)) fail(400, "沒有收到檔案");
+    store.me.avatar_url = await dataUrl(file as File, 512);
+    save();
+    return store.me as T;
+  }
+  if (route === "/api/auth/me/avatar" && method === "DELETE") {
+    store.me.avatar_url = null;
+    save();
+    return store.me as T;
+  }
+  if (route === "/api/auth/me/password" && method === "POST") {
+    return { ok: true } as T;
   }
   if (route === "/api/auth/me" && method === "PATCH") {
     const body = JSON.parse(String(init.body || "{}"));
