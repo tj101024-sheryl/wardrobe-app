@@ -31,24 +31,21 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 2. 打開 Blueprint 建立頁，連 GitHub 並選 `wardrobe-app`：
    <https://render.com/deploy?repo=https://github.com/tj101024-sheryl/wardrobe-app>
    （或 Render → New → Blueprint → 選 `wardrobe-app`）
-3. Render 會讀取 `render.yaml`，方案是 **Starter（付費）**，會建立 1GB persistent disk 掛在 `/data`，`SECRET_KEY` 自動產生。
+3. Render 會讀取 `render.yaml`，目前設定是 **Free（免費）**，不需要填信用卡。
 4. 按 **Apply / Deploy**，第一次建置約 5～10 分鐘。
 5. 完成後網址固定為 `https://ootd-box.onrender.com`（若名稱被用過會加後綴），電腦關機也能開。
 
-費用：Starter 約 **US$7/月**＋1GB disk 約 US$0.25/月。  
-Render 免費方案 **沒有 persistent disk**，休眠喚醒或重新部署後資料庫與照片會被清空，所以完整版不建議用 free。
-
-### 部署後要注意
-- 雲端是新的空資料庫，**不會自動帶入本機 `backend/data`**。要保留本機資料，請在本機完整版「設定 → 資料」匯出 zip，再到 Render 網站註冊新帳號後匯入。
+### 免費方案的限制（重要）
+- **會休眠**：約 15 分鐘沒人開就休眠，下一個打開的人要等 30～60 秒喚醒。
+- **資料不持久**：免費方案沒有 persistent disk，休眠喚醒、重新部署或 Render 維護重啟後，SQLite 資料庫與上傳照片會回到空白。適合報告現場／短期試用；要長期保存請升級 Starter（約 US$7/月）並把 `render.yaml` 的 `disk` 區塊取消註解。
 - 雲端版不包含 AI 去背（`rembg`）與 AI 分數模型，上傳只做 AI 生成簽章檢查；其他登入、訪客、上傳、穿搭、月曆、分享圖（已安裝中文字型）皆正常。
-- 想改免費方案測試：把 `render.yaml` 的 `plan` 改成 `free` 並刪掉 `disk` 區塊即可，但資料不持久。
-- 原本的 Cloudflare Pages 靜態 DEMO（`https://ootd-box-demo.pages.dev`）與 Cloudflare Tunnel 本機完整版都不受影響。
+- 原本的 Cloudflare Pages 靜態 DEMO（`https://ootd-box-demo.pages.dev`）24 小時免費不打烊，且資料存在各自瀏覽器，仍然是最穩的展示入口；Cloudflare Tunnel 本機完整版也不受影響。
 
 ### 手動在 Render 建立（不用 Blueprint）
-- New → Web Service → 連 GitHub repo，Runtime 選 **Docker**。
+- New → Web Service → 連 GitHub repo，Runtime 選 **Docker**，Instance Type 選 **Free**。
 - Health Check Path：`/api/health`。
 - Environment：`SECRET_KEY`（隨機 32 字以上）、`DATA_DIR=/data`、`FRONTEND_DIST=/app/frontend/dist`、`AI_DETECT_MODE=metadata`。
-- Disks：新增 1GB disk，Mount Path `/data`。
+- 不要加 Disk（Free 不支援）。
 
 ## Railway
 

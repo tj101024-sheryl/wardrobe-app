@@ -4,10 +4,11 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    # 完整版需要 persistent disk 才能保留 SQLite 與上傳照片；
-    # Render 的 persistent disk 只支援付費方案（約 US$7/月起，另加磁碟費）。
-    # 若只想免費展示、不介意重新部署後資料清空，可把 plan 改成 free 並刪掉 disk 區塊。
-    plan: starter
+    # 免費方案（Free）：
+    # - 沒有人使用約 15 分鐘後會休眠，下一個訪客要等約 30~60 秒喚醒
+    # - 沒有 persistent disk：服務重建／休眠重啟後 SQLite 與上傳照片會清空
+    # - 適合線上試用／展示；要永久保存資料時再升級 Starter 並加回下面的 disk 區塊
+    plan: free
     region: singapore
     healthCheckPath: /api/health
     envVars:
@@ -19,7 +20,8 @@ services:
         value: /app/frontend/dist
       - key: AI_DETECT_MODE
         value: metadata
-    disk:
-      name: ootd-data
-      mountPath: /data
-      sizeGB: 1
+    # 升級付費方案（Starter 以上）時，取消註解下面三行即可保留資料：
+    # disk:
+    #   name: ootd-data
+    #   mountPath: /data
+    #   sizeGB: 1
