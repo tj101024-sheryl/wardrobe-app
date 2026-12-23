@@ -2,7 +2,12 @@
 .gitignore
 report
 logs
+deploy
+frontend/public/demo
 backend/data
+backend/demo_data
+backend/private
+backend/.secret_key
 backend/.pytest_cache
 backend/__pycache__
 backend/**/__pycache__
@@ -10,5 +15,9 @@ backend/*.log
 frontend/node_modules
 frontend/.expo
 frontend/dist
+frontend/dist-static
+frontend/dist-demo
 frontend/*.log
 **/*.pyc
+**/.env
+**/.env.*
